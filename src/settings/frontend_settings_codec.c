@@ -60,8 +60,11 @@ gx_config_status gx_frontend_settings_codec_collect(
 
     if (host == NULL || !host->initialized || pairs == NULL ||
         pair_count == NULL || base_values == NULL ||
-        pair_capacity < GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT)
+        (core_workspace_capacity > 0U && core_workspace == NULL) ||
+        (core_key_capacity > 0U && core_key_storage == NULL))
         return GX_CONFIG_INVALID_ARGUMENT;
+    if (pair_capacity < GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT)
+        return GX_CONFIG_BUFFER_TOO_SMALL;
 
     video = gx_libretro_host_get_video_settings(host);
     if (video == NULL)
@@ -71,13 +74,19 @@ gx_config_status gx_frontend_settings_codec_collect(
         video->aspect != GX_VIDEO_ASPECT_16_9)
         return GX_CONFIG_INVALID_FORMAT;
 
-    if (snprintf(base_values[0], GX_CONFIG_VALUE_MAX, "%s",
-                 video->aspect == GX_VIDEO_ASPECT_4_3 ? "4:3" : "16:9") < 0 ||
-        snprintf(base_values[1], GX_CONFIG_VALUE_MAX, "%u",
-                 video->smoothing_enabled ? 1U : 0U) < 0 ||
-        snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u",
-                 gx_libretro_host_get_stick_deadzone(host)) < 0)
-        return GX_CONFIG_INVALID_FORMAT;
+    {
+        const unsigned deadzone =
+            gx_libretro_host_get_stick_deadzone(host);
+        if (deadzone > 50U)
+            return GX_CONFIG_INVALID_FORMAT;
+
+        if (snprintf(base_values[0], GX_CONFIG_VALUE_MAX, "%s",
+                     video->aspect == GX_VIDEO_ASPECT_4_3 ? "4:3" : "16:9") < 0 ||
+            snprintf(base_values[1], GX_CONFIG_VALUE_MAX, "%u",
+                     video->smoothing_enabled ? 1U : 0U) < 0 ||
+            snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u", deadzone) < 0)
+            return GX_CONFIG_INVALID_FORMAT;
+    }
 
     for (i = 0U; i < GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT; ++i) {
         pairs[i].key = base_keys[i];
@@ -85,9 +94,6 @@ gx_config_status gx_frontend_settings_codec_collect(
     }
 
     if (gx_libretro_host_get_options(host) != NULL) {
-        if (core_workspace == NULL && core_workspace_capacity > 0U)
-            return GX_CONFIG_INVALID_ARGUMENT;
-
         override_count = gx_libretro_host_export_option_overrides(
             host, core_workspace, core_workspace_capacity, &truncated);
         if (truncated || override_count > core_key_capacity ||
@@ -100,11 +106,13 @@ gx_config_status gx_frontend_settings_codec_collect(
         }
 
         for (i = 0U; i < override_count; ++i) {
-            int written = snprintf(
-                core_key_storage[i], GX_CONFIG_KEY_MAX, "core.%s",
-                core_workspace[i].key);
-            if (written <= 0 || written >= GX_CONFIG_KEY_MAX ||
+            int written;
+            if (core_workspace[i].key == NULL ||
                 core_workspace[i].value == NULL)
+                return GX_CONFIG_INVALID_FORMAT;
+            written = snprintf(core_key_storage[i], GX_CONFIG_KEY_MAX,
+                               "core.%s", core_workspace[i].key);
+            if (written <= 0 || written >= GX_CONFIG_KEY_MAX)
                 return GX_CONFIG_INVALID_FORMAT;
 
             pairs[GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT + i].key =
