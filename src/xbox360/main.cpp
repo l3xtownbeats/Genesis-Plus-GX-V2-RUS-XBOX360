@@ -1,6 +1,26 @@
 #include <cstdio>
 #include <cstring>
 
+#ifndef GX_UI_FONT_PATH
+#error "GX_UI_FONT_PATH must point to the embedded DejaVu Sans font"
+#endif
+
+extern "C" {
+extern const unsigned char gx_ui_font_start[];
+extern const unsigned char gx_ui_font_end[];
+}
+
+__asm__(
+    ".section .rodata\\n"
+    ".balign 4\\n"
+    ".globl gx_ui_font_start\\n"
+    "gx_ui_font_start:\\n"
+    ".incbin " GX_UI_FONT_PATH "\\n"
+    ".globl gx_ui_font_end\\n"
+    "gx_ui_font_end:\\n"
+    ".previous\\n"
+);
+
 #include <xsdk/display.h>
 #include <xsdk/gpu.h>
 #include <xsdk/kernel.h>
@@ -96,6 +116,28 @@ static void av_info_changed(void *, const struct retro_system_av_info *)
 
 static void setup_style()
 {
+    ImGuiIO &io = ImGui::GetIO();
+    ImFontConfig font_config;
+    font_config.FontDataOwnedByAtlas = false;
+    font_config.OversampleH = 1;
+    font_config.OversampleV = 1;
+    static const ImWchar glyph_ranges[] = {
+        0x0020, 0x00FF, /* Basic Latin and Latin Supplement. */
+        0x0400, 0x052F, /* Cyrillic, including Russian and Ukrainian. */
+        0x2000, 0x206F, /* General punctuation: em dash, quotes, separators. */
+        0x2190, 0x21FF, /* Navigation arrows. */
+        0x2605, 0x2606, /* Favourite stars. */
+        0
+    };
+    const int font_bytes =
+        static_cast<int>(gx_ui_font_end - gx_ui_font_start);
+    if (font_bytes > 0 &&
+        io.Fonts->AddFontFromMemoryTTF(
+            const_cast<unsigned char *>(gx_ui_font_start),
+            font_bytes, 18.0f, &font_config, glyph_ranges) == nullptr) {
+        std::printf("[Genesis] Failed to create the Russian UI font atlas\\n");
+    }
+
     ImGuiStyle &style = ImGui::GetStyle();
     style.WindowRounding = 8.0f;
     style.ChildRounding = 6.0f;
