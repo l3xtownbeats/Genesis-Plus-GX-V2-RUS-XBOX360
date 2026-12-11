@@ -47,7 +47,9 @@ gx_config_status gx_frontend_settings_codec_collect(
     static const char *const base_keys[GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT] = {
         "video.aspect",
         "video.smoothing",
-        "input.deadzone"
+        "input.deadzone",
+        "ui.theme",
+        "ui.scale"
     };
     const gx_video_settings *video;
     size_t override_count = 0U;
@@ -78,14 +80,16 @@ gx_config_status gx_frontend_settings_codec_collect(
     {
         const unsigned deadzone =
             gx_libretro_host_get_stick_deadzone(host);
-        if (deadzone > 50U)
+        if (deadzone > 50U || host->ui_theme > 2U || host->ui_scale > 2U)
             return GX_CONFIG_INVALID_FORMAT;
 
         if (snprintf(base_values[0], GX_CONFIG_VALUE_MAX, "%s",
                      video->aspect == GX_VIDEO_ASPECT_4_3 ? "4:3" : "16:9") < 0 ||
             snprintf(base_values[1], GX_CONFIG_VALUE_MAX, "%u",
                      video->smoothing_enabled ? 1U : 0U) < 0 ||
-            snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u", deadzone) < 0)
+            snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u", deadzone) < 0 ||
+            snprintf(base_values[3], GX_CONFIG_VALUE_MAX, "%u", host->ui_theme) < 0 ||
+            snprintf(base_values[4], GX_CONFIG_VALUE_MAX, "%u", host->ui_scale) < 0)
             return GX_CONFIG_INVALID_FORMAT;
     }
 
@@ -214,6 +218,32 @@ gx_config_status gx_frontend_settings_codec_apply(
                 !gx_libretro_host_set_stick_deadzone(host, deadzone)) {
                 if (report != NULL)
                     ++report->invalid_values;
+            }
+        } else if (strcmp(key, "ui.theme") == 0 ||
+                   strcmp(key, "ui.scale") == 0) {
+            unsigned parsed = 0U;
+            const unsigned limit = 2U;
+            const unsigned char *cursor = (const unsigned char *)value;
+            bool valid = cursor != NULL && *cursor != 0U;
+            while (valid && *cursor != 0U) {
+                if (*cursor < '0' || *cursor > '9') {
+                    valid = false;
+                    break;
+                }
+                parsed = parsed * 10U + (unsigned)(*cursor - '0');
+                if (parsed > limit) {
+                    valid = false;
+                    break;
+                }
+                ++cursor;
+            }
+            if (!valid) {
+                if (report != NULL)
+                    ++report->invalid_values;
+            } else if (strcmp(key, "ui.theme") == 0) {
+                host->ui_theme = parsed;
+            } else {
+                host->ui_scale = parsed;
             }
         } else if (report != NULL) {
             ++report->unknown_keys;
