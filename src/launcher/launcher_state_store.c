@@ -101,15 +101,15 @@ static bool gx_state_validate(const char *buffer, size_t length,
     uint64_t checksum = UINT64_C(14695981039346656037);
     uint64_t stored_checksum;
 
-    if (buffer == NULL || length < sizeof("GXLAUNCHER_STATE_V1\\n") - 1U ||
-        memcmp(buffer, "GXLAUNCHER_STATE_V1\\n",
-               sizeof("GXLAUNCHER_STATE_V1\\n") - 1U) != 0)
+    if (buffer == NULL || length < sizeof("GXLAUNCHER_STATE_V1\n") - 1U ||
+        memcmp(buffer, "GXLAUNCHER_STATE_V1\n",
+               sizeof("GXLAUNCHER_STATE_V1\n") - 1U) != 0)
         return false;
 
-    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\\n") - 1U;
+    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\n") - 1U;
     end = buffer + length;
     while (cursor < end) {
-        const char *line_end = (const char *)memchr(cursor, '\\n',
+        const char *line_end = (const char *)memchr(cursor, '\n',
                                                     (size_t)(end - cursor));
         size_t line_length;
         if (line_end == NULL)
@@ -158,7 +158,7 @@ bool gx_launcher_state_decode(const char *buffer, size_t length,
         !gx_state_validate(buffer, length, &records_end))
         return false;
 
-    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\\n") - 1U;
+    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\n") - 1U;
     while ((size_t)(cursor - buffer) < records_end) {
         uint64_t key;
         unsigned favorite;
@@ -176,7 +176,7 @@ bool gx_launcher_state_decode(const char *buffer, size_t length,
                 last_played[i] = (uint64_t)played;
             }
         }
-        cursor = strchr(cursor, '\\n') + 1;
+        cursor = strchr(cursor, '\n') + 1;
     }
     return true;
 }
