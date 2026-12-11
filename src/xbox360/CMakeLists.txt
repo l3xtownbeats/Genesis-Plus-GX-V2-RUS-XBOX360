@@ -9,7 +9,7 @@ set(IMGUI_DIR "" CACHE PATH
     "Pinned imgui-xenon source tree")
 
 foreach(required_path IN ITEMS GENESIS_CORE_ARCHIVE GENESIS_SOURCE_DIR IMGUI_DIR)
-    if(NOT ${${required_path}})
+    if("${${required_path}}" STREQUAL "")
         message(FATAL_ERROR "${required_path} is required")
     endif()
 endforeach()
