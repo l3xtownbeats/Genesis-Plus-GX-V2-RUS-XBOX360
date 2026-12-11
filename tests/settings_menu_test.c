@@ -1,0 +1,298 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "settings_menu.h"
+
+static unsigned g_change_calls;
+
+/* Link-time test stub; this model test never polls physical controllers. */
+uint32_t XamInputGetState(uint32_t user_index, uint32_t flags,
+                          INPUT_STATE *state)
+{
+    (void)user_index;
+    (void)flags;
+    if (state != NULL)
+        memset(state, 0, sizeof(*state));
+    return ERROR_INVALID_PARAMETER;
+}
+
+static void settings_changed(void *context)
+{
+    unsigned *count = (unsigned *)context;
+    ++(*count);
+}
+
+static void bind_fake_core_options(gx_libretro_host *host)
+{
+    static const char *const video_values[] = { "auto", "4:3", "16:9" };
+    static const char *const audio_values[] = { "stereo", "mono" };
+    static const char *const system_values[] = { "auto", "pal", "ntsc-u" };
+
+    gx_libretro_core_options_adapter *adapter = &host->options;
+
+    memset(adapter, 0, sizeof(*adapter));
+
+    adapter->sources[0].key = "fake_video_aspect";
+    adapter->sources[0].label = "Core Aspect";
+    adapter->sources[0].description = "Aspect selected by the fake core.";
+    adapter->sources[0].category = "video";
+    adapter->sources[0].values = video_values;
+    adapter->sources[0].value_count = 3U;
+    adapter->sources[0].default_value = "auto";
+
+    adapter->sources[1].key = "fake_audio_output";
+    adapter->sources[1].label = "Core Audio Output";
+    adapter->sources[1].description = "Audio mode selected by the fake core.";
+    adapter->sources[1].category = "audio";
+    adapter->sources[1].values = audio_values;
+    adapter->sources[1].value_count = 2U;
+    adapter->sources[1].default_value = "stereo";
+
+    adapter->sources[2].key = "fake_system_region";
+    adapter->sources[2].label = "Core Region";
+    adapter->sources[2].description = "System region selected by the fake core.";
+    adapter->sources[2].category = "system";
+    adapter->sources[2].values = system_values;
+    adapter->sources[2].value_count = 3U;
+    adapter->sources[2].default_value = "auto";
+
+    adapter->states[0].selected_value = 0U;
+    adapter->states[1].selected_value = 0U;
+    adapter->states[2].selected_value = 0U;
+
+    adapter->option_count = 3U;
+    adapter->model.sources = adapter->sources;
+    adapter->model.states = adapter->states;
+    adapter->model.setting_count = 3U;
+    adapter->ready = true;
+}
+
+static void init_menu(gx_settings_menu *menu, gx_libretro_host *host)
+{
+    gx_settings_menu_init(menu, host, settings_changed, &g_change_calls);
+    assert(gx_settings_menu_show(menu));
+}
+
+static void test_root_categories_match_full_settings_tree(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+    size_t i;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    g_change_calls = 0U;
+
+    init_menu(&menu, &host);
+    assert(gx_settings_menu_is_open(&menu));
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_ROOT);
+    assert(strcmp(gx_settings_menu_page_title(
+        gx_settings_menu_current_page(&menu)), "Settings") == 0);
+    assert(gx_settings_menu_item_count(&menu) == 7U);
+
+    for (i = 0U; i < 7U; ++i) {
+        assert(gx_settings_menu_get_item(&menu, i, &item));
+        assert(item.kind == GX_SETTINGS_ITEM_SUBMENU);
+        assert(item.enabled);
+    }
+    assert(strcmp(item.label, "System") == 0);
+    assert(gx_settings_menu_handle_input(
+        &menu, GX_SETTINGS_INPUT_CONFIRM) == GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_DISPLAY);
+    assert(gx_settings_menu_depth(&menu) == 2U);
+}
+
+static void test_display_choice_updates_live_video_settings(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+    gx_video_viewport viewport;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    g_change_calls = 0U;
+
+    init_menu(&menu, &host);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_get_item(&menu, 0U, &item));
+    assert(item.kind == GX_SETTINGS_ITEM_CHOICE);
+    assert(strcmp(item.id, "display.aspect") == 0);
+    assert(item.value == GX_VIDEO_ASPECT_4_3);
+    assert(item.choice_count == 2U);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
+    assert(g_change_calls == 1U);
+    assert(gx_video_settings_compute_viewport(
+        &host.video_settings, 1280U, 720U, &viewport));
+    assert(viewport.x == 0U && viewport.width == 1280U);
+    assert(gx_settings_menu_take_values_changed(&menu));
+    assert(!gx_settings_menu_take_values_changed(&menu));
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_LEFT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_4_3);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_ROOT);
+}
+
+static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view smoothing;
+    gx_settings_menu_item_view quality;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    g_change_calls = 0U;
+
+    init_menu(&menu, &host);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_GRAPHICS);
+
+    assert(gx_settings_menu_get_item(&menu, 0U, &smoothing));
+    assert(smoothing.kind == GX_SETTINGS_ITEM_TOGGLE);
+    assert(smoothing.value == 0);
+    assert(strstr(smoothing.value_text, "OFF") != NULL);
+    assert(gx_settings_menu_get_item(&menu, 1U, &quality));
+    assert(quality.kind == GX_SETTINGS_ITEM_LABEL);
+    assert(strstr(quality.value_text, "Maximum Sharpness") != NULL);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.video_settings.smoothing_enabled);
+    assert(gx_video_settings_get_sampler_filter(&host.video_settings) ==
+           GX_VIDEO_SAMPLER_LINEAR);
+    assert(gx_settings_menu_get_item(&menu, 1U, &quality));
+    assert(strstr(quality.value_text, "Original Smooth") != NULL);
+}
+
+static void test_core_options_are_inserted_into_matching_categories(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    bind_fake_core_options(&host);
+    g_change_calls = 0U;
+    init_menu(&menu, &host);
+
+    /* Open Audio page: one static helper row plus the core's audio choices. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_AUDIO);
+    assert(gx_settings_menu_item_count(&menu) == 2U);
+    assert(gx_settings_menu_get_item(&menu, 1U, &item));
+    assert(item.from_core);
+    assert(strcmp(item.id, "fake_audio_output") == 0);
+    assert(item.choice_count == 2U);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.options.states[1].selected_value == 1U);
+
+    /* Game & Saves page contains core system options. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    for (int i = 0; i < 2; ++i)
+        assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+               GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_GAME_SAVES);
+    assert(gx_settings_menu_item_count(&menu) == 2U);
+    assert(gx_settings_menu_get_item(&menu, 1U, &item));
+    assert(item.from_core);
+    assert(strcmp(item.id, "fake_system_region") == 0);
+}
+
+static void test_system_actions_restore_defaults(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    bind_fake_core_options(&host);
+    assert(gx_video_settings_set_aspect(
+        &host.video_settings, GX_VIDEO_ASPECT_16_9));
+    assert(gx_video_settings_set_smoothing(&host.video_settings, true));
+    host.options.states[1].selected_value = 1U;
+    g_change_calls = 0U;
+
+    init_menu(&menu, &host);
+    for (int i = 0; i < 6; ++i)
+        assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+               GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_SYSTEM);
+    assert(gx_settings_menu_item_count(&menu) == 3U);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_ACTION_COMPLETED);
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_4_3);
+    assert(!host.video_settings.smoothing_enabled);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_ACTION_COMPLETED);
+    assert(host.options.states[1].selected_value == 0U);
+    assert(host.options.states[2].selected_value == 0U);
+}
+
+static void test_back_at_root_closes_menu_and_unavailable_host_disables_values(void)
+{
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+
+    gx_settings_menu_init(&menu, NULL, NULL, NULL);
+    assert(gx_settings_menu_show(&menu));
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_get_item(&menu, 0U, &item));
+    assert(!item.enabled);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_CLOSED);
+    assert(!gx_settings_menu_is_open(&menu));
+}
+
+int main(void)
+{
+    test_root_categories_match_full_settings_tree();
+    test_display_choice_updates_live_video_settings();
+    test_graphics_toggle_changes_point_linear_and_quality_label();
+    test_core_options_are_inserted_into_matching_categories();
+    test_system_actions_restore_defaults();
+    test_back_at_root_closes_menu_and_unavailable_host_disables_values();
+    puts("PASS: SMAS-style settings menu model tests");
+    return 0;
+}
