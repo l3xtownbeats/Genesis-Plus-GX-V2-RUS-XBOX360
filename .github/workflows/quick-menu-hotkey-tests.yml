@@ -1,16 +1,20 @@
-name: Quick Menu Hotkey Tests
+name: Portable Frontend Logic Tests
 
 on:
   push:
     paths:
       - 'src/input/quick_menu_hotkey.*'
+      - 'src/launcher/rom_extension_filter.*'
       - 'tests/quick_menu_hotkey_test.c'
+      - 'tests/rom_extension_filter_test.c'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   pull_request:
     paths:
       - 'src/input/quick_menu_hotkey.*'
+      - 'src/launcher/rom_extension_filter.*'
       - 'tests/quick_menu_hotkey_test.c'
+      - 'tests/rom_extension_filter_test.c'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   workflow_dispatch:
@@ -20,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure host-side tests
+      - name: Configure portable logic tests
         run: cmake -S . -B build -DGX_BUILD_HOST_TESTS=ON
       - name: Build with warnings as errors
         run: cmake --build build --parallel
-      - name: Run state-machine tests
+      - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
