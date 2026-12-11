@@ -50,8 +50,9 @@ Global settings are defaults. An individual game's X/context menu can create an 
 
 ## In-game quick panel
 
-- SELECT / Back opens and closes a compact quick panel over the running game, without unloading the core or ROM.
-- Because Back/Select may be an emulated Genesis control, the hotkey must be configurable and consumed before it reaches the emulated controller. Provide an alternative chord if necessary.
+- L3 + R3 pressed simultaneously opens/closes the compact quick panel immediately, without a 0.8-second hold.
+- Detect one toggle per simultaneous press edge, re-arm after release, and consume the chord before Genesis input; do not leak held inputs when the panel closes.
+- SELECT remains Genesis Mode and START remains a game control. The panel must pause/resume without unloading the core or ROM.
 - Pause emulation/audio cleanly while the panel is open; resume from the same state.
 - D-pad/left stick navigates; A applies; B goes back/closes; LB/RB changes categories; Y restores the current category defaults.
 - Provide quick access to aspect ratio, viewport size/position, shader preset, filtering, save/load state, rewind/fast-forward and return-to-game.
@@ -66,7 +67,7 @@ Global settings are defaults. An individual game's X/context menu can create an 
 - LB/RB = switch tabs or categories.
 - X = context actions for selected game or setting.
 - Y = sort/filter or reset the current setting, depending on screen.
-- SELECT / Back = in-game quick panel only; avoid stealing this button in normal game play.
+- L3 + R3 together = immediate in-game quick panel; SELECT and START remain game controls.
 - All button meanings are displayed in a persistent footer/help bar and can be remapped where supported.
 
 ## Persistence and safety
@@ -88,7 +89,7 @@ The selected release RAR was extracted and audited. It contains:
 
 The current XUI main scene already contains separate buttons for ROM Browser, Quick Menu, Controls and Settings. The requested improvement is therefore a home-screen reorganisation: make the complete ROM library visible directly on the start screen and place a clear Settings section alongside it, rather than making ROM browsing and settings separate deep-navigation destinations.
 
-The archive does not include the native RetroArch/Xbox 360 C/C++ source or its build project. Its XUI files are compiled XUIB assets, not the original menu source. The config and assets can be audited and staged safely, but a true new main-screen implementation or in-game SELECT overlay requires the matching native source/build project (or the exact source fork/revision used to produce this XEX). Do not claim that this spec or a config edit produces a rebuilt executable.
+The archive does not include the native RetroArch/Xbox 360 C/C++ source or its build project. Its XUI files are compiled XUIB assets, not the original menu source. The config and assets can be audited and staged safely, but a true new main-screen implementation or in-game L3+R3 overlay requires the matching native source/build project (or the exact source fork/revision used to produce this XEX). Do not claim that this spec or a config edit produces a rebuilt executable.
 
 ## SMAS reference
 
@@ -106,6 +107,6 @@ Do not copy SMAS-specific SNES game logic, ROM formats, rendering code, achievem
 1. Identify the exact ROM extensions accepted by the bundled Genesis Plus GX core and confirm recursive enumeration behavior.
 2. Reorganise the current XUI home scene into the visible Games + Settings layout; keep the known-good XEX unchanged until the correct build chain is available.
 3. Audit each displayed setting against the existing runtime's actual config keys and backend support.
-4. Confirm the controller's physical Back/Select mapping and implement hotkey consumption in the host input layer.
+4. Implement immediate L3+R3 edge detection and input consumption in the host input layer; do not add a 0.8-second hold timer.
 5. Build the native XEX from the matching source tree, if supplied/recovered.
 6. Test ROM list population, navigation, settings save/reload, per-game isolation, hotkey open/close, shader application, viewport adjustment and game resume on physical RGH/JTAG hardware.
