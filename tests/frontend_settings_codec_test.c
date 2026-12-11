@@ -73,20 +73,24 @@ static void test_collect_encode_decode_apply_round_trip(void)
     assert(gx_frontend_settings_codec_collect(
         &source_host, pairs, 8U, core_workspace, 8U, core_keys, 8U,
         base_values, &pair_count, &report) == GX_CONFIG_OK);
-    assert(pair_count == 4U);
+    assert(pair_count == 6U);
     assert(report.core_overrides == 1U);
     assert(strcmp(pairs[0].key, "video.aspect") == 0);
     assert(strcmp(pairs[0].value, "16:9") == 0);
     assert(strcmp(pairs[1].value, "1") == 0);
     assert(strcmp(pairs[2].value, "25") == 0);
-    assert(strcmp(pairs[3].key, "core.genesis_plus_gx_region_detect") == 0);
-    assert(strcmp(pairs[3].value, "pal") == 0);
+    assert(strcmp(pairs[3].key, "ui.theme") == 0);
+    assert(strcmp(pairs[3].value, "0") == 0);
+    assert(strcmp(pairs[4].key, "ui.scale") == 0);
+    assert(strcmp(pairs[4].value, "0") == 0);
+    assert(strcmp(pairs[5].key, "core.genesis_plus_gx_region_detect") == 0);
+    assert(strcmp(pairs[5].value, "pal") == 0);
 
     assert(gx_config_encode(pairs, pair_count, encoded, sizeof(encoded),
                             &encoded_bytes) == GX_CONFIG_OK);
     assert(gx_config_decode(encoded, encoded_bytes, decoded, 8U,
                             &decoded_count) == GX_CONFIG_OK);
-    assert(decoded_count == 4U);
+    assert(decoded_count == 6U);
 
     init_host(&target_host, true);
     assert(gx_frontend_settings_codec_apply(
@@ -95,6 +99,8 @@ static void test_collect_encode_decode_apply_round_trip(void)
     assert(target_host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
     assert(target_host.video_settings.smoothing_enabled);
     assert(gx_libretro_host_get_stick_deadzone(&target_host) == 25U);
+    assert(target_host.ui_theme == 0U);
+    assert(target_host.ui_scale == 0U);
     assert(strcmp(gx_libretro_host_get_option(
         &target_host, "genesis_plus_gx_region_detect"), "pal") == 0);
     assert(report.core_overrides == 1U);
