@@ -174,7 +174,8 @@ bool GxVideoOutput::upload_pending()
     return true;
 }
 
-void GxVideoOutput::draw_game_image(float x, float y, float width, float height)
+void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
+                                    bool smoothing_enabled)
 {
     if (!has_frame() || width <= 0.0f || height <= 0.0f)
         return;
@@ -192,8 +193,10 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height)
     const ImDrawCallback linear =
         ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear;
 
-    if (nearest != nullptr)
-        draw_list->AddCallback(nearest, nullptr);
+    const ImDrawCallback selected_sampler =
+        smoothing_enabled ? linear : nearest;
+    if (selected_sampler != nullptr)
+        draw_list->AddCallback(selected_sampler, nullptr);
 
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     ImGui::Image(
