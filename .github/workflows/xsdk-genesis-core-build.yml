@@ -151,6 +151,7 @@ jobs:
           XEX="$(find build/xbox360 -type f -name '*.xex' -print -quit)"
           test -n "$XEX"
           test -s "$XEX"
+          python3 tools/verify_xex2.py "$XEX"
           mkdir -p out/xbox360-xex
           cp "$XEX" out/xbox360-xex/
           sha256sum out/xbox360-xex/*.xex > out/xbox360-xex/SHA256SUMS.txt
