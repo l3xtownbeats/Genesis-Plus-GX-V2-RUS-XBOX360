@@ -126,5 +126,5 @@ const char *gx_video_settings_filter_label(bool smoothing_enabled)
 {
     return smoothing_enabled
         ? "Сглаживание: ВКЛ (Linear / Original)"
-        : "Чёткость: ВЫКЛ сглаживание (Point / Pixel)";
+        : "Сглаживание: ВЫКЛ (Point / Crisp)";
 }
