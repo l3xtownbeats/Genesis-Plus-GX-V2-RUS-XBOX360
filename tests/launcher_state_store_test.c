@@ -13,8 +13,8 @@ static void fill(gx_rom_entry *entry, const char *path)
 
 int main(void)
 {
-    gx_rom_entry source[3] = {{{0}}};
-    gx_rom_entry current[4] = {{{0}}};
+    gx_rom_entry source[3] = {0};
+    gx_rom_entry current[4] = {0};
     bool source_fav[3] = { true, false, true };
     uint64_t source_played[3] = { 12U, 0U, 77U };
     bool current_fav[4] = { false, false, false, false };
