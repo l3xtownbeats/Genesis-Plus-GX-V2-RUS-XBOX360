@@ -70,11 +70,15 @@ add_executable(genesis_plus_gx_xbox360
     ../launcher/launcher_model.c
 
     ../settings/core_settings_model.c
+    ../settings/config_store.c
+    ../settings/frontend_settings_codec.c
 
     ../platform/libretro_core_options_adapter.c
     ../platform/libretro_static_core_bindings.c
     ../platform/xsdk_input.c
     ../platform/libretro_host.c
+    ../platform/xsdk_storage.c
+    ../platform/xsdk_persistence.c
 
     ../graphics/video_settings.c
     ../graphics/shader_quality_policy.c
