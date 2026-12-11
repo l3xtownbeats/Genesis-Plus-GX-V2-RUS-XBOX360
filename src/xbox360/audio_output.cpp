@@ -10,7 +10,7 @@ GxAudioOutput::GxAudioOutput()
     , read_index_(0U)
     , underruns_(0U)
     , overruns_(0U)
-    , thread_(nullptr)
+    , thread_(0U)
     , resample_phase_(0.0)
     , resample_step_(1.0)
     , last_sample_rate_(48000.0)
@@ -59,7 +59,7 @@ bool GxAudioOutput::init()
         running_ = false;
         xsdk_audio_close();
         audio_open_ = false;
-        thread_ = nullptr;
+        thread_ = 0U;
         return false;
     }
 
@@ -78,7 +78,7 @@ void GxAudioOutput::shutdown()
         audio_open_ = false;
     }
 
-    if (thread_ != nullptr) {
+    if (thread_ != 0U) {
         const int64_t zero_timeout = 0;
         for (unsigned attempt = 0U; attempt < 5000U; ++attempt) {
             const NTSTATUS wait_status =
@@ -88,7 +88,7 @@ void GxAudioOutput::shutdown()
             xsdk_thread_sleep(1U);
         }
         NtClose(thread_);
-        thread_ = nullptr;
+        thread_ = 0U;
     }
 
     initialized_ = false;
