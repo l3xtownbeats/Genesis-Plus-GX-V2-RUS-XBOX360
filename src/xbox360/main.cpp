@@ -311,23 +311,31 @@ static void draw_game_library()
     } else if (g_library.view_count == 0U) {
         ImGui::TextDisabled("В выбранной категории пока нет игр.");
     } else {
-        for (std::size_t i = 0U; i < g_library.view_count; ++i) {
-            const std::size_t index = g_library.view_indices[i];
-            const bool selected = i == g_library.selected_view;
-            char label[300];
-            std::snprintf(label, sizeof(label), "%s%s",
-                          g_favorites[index] ? "★  " : "",
-                          g_rom_entries[index].name);
-            if (ImGui::Selectable(label, selected,
-                                  0,
-                                  ImVec2(0.0f, 38.0f))) {
-                /* A selects the row; game launch remains an explicit action. */
-                g_library.selected_view = i;
+        /* Clip the ROM list: only visible rows are submitted to ImGui each frame. */
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(g_library.view_count), 42.0f);
+        while (clipper.Step()) {
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                const std::size_t i = static_cast<std::size_t>(row);
+                const std::size_t index = g_library.view_indices[i];
+                const bool selected = i == g_library.selected_view;
+                char label[300];
+                std::snprintf(label, sizeof(label), "%s%s",
+                              g_favorites[index] ? "★  " : "",
+                              g_rom_entries[index].name);
+                ImGui::PushID(static_cast<int>(index));
+                if (ImGui::Selectable(label, selected,
+                                      ImGuiSelectableFlags_None,
+                                      ImVec2(0.0f, 38.0f))) {
+                    /* Selection and launch are separate, deliberate actions. */
+                    g_library.selected_view = i;
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+                if (ImGui::IsItemFocused())
+                    g_library.selected_view = i;
+                ImGui::PopID();
             }
-            if (selected)
-                ImGui::SetItemDefaultFocus();
-            if (ImGui::IsItemFocused())
-                g_library.selected_view = i;
         }
     }
     if (g_library.truncated || g_scan_result.truncated)
