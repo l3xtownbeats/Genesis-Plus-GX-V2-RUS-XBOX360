@@ -113,7 +113,21 @@
 
 Важно: selector `platform=xenon` используется только для выбора upstream списка исходников и правила создания статического архива. Компилятор и архиватор подменяются на xSDK GCC/ar. Ни `__LIBXENON__`, ни объектные файлы Xenon/libxenon не используются. Это экспериментальная адаптация build recipe, которую нужно оценивать по фактическому логу target build.
 
-**Статус первого xSDK target-прогона на момент записи:** сборочный workflow создан и выполняется; результат компиляции Genesis core ещё не подтверждён. Не публиковать архив и не заявлять успешную target-сборку до появления реального artifact и SHA-256.
+### 6.1 GCC 15.3 host utility compatibility
+
+Workflow #4 дошёл до сборки pinned xSDK host tools и остановился на `-Werror=maybe-uninitialized` в `src/xsc_unroll.c`: GCC не доказал инициализацию `va/vb` в constant-folding функции `interpret_float()`. Код использует эти значения только после того, как `find_float()` вернул true.
+
+В `tools/build_genesis_core_xsdk.sh` добавлен точечный идемпотентный patch:
+- проверяется точный pinned Git commit до изменения;
+- проверяется точный контекст исходника; при несовпадении скрипт останавливается;
+- `double va, vb` заменяется на `double va = 0.0, vb = 0.0`;
+- `-Werror` остаётся включённым;
+- SHA-256 изменённого host utility записывается в build manifest.
+
+Это build-only исправление host-side shader compiler utility, а не патч Genesis Plus GX runtime и не обход ABI-проверок.
+
+**Статус:** workflow #5 с этим patch выполняется. Пока он не завершится и не даст архив с manifest/SHA-256, Genesis core нельзя считать собранным.
+
 
 ## 7. Ограничения текущего статуса
 
