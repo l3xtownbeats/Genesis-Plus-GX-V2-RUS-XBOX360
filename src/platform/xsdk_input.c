@@ -46,6 +46,21 @@ void gx_xsdk_input_init(gx_xsdk_input *input)
     gx_quick_menu_hotkey_init(&input->quick_menu);
 }
 
+bool gx_xsdk_input_set_deadzone(gx_xsdk_input *input,
+                                unsigned deadzone_percent)
+{
+    if (input == NULL || deadzone_percent > 50U)
+        return false;
+
+    input->deadzone_percent = deadzone_percent;
+    return true;
+}
+
+unsigned gx_xsdk_input_get_deadzone(const gx_xsdk_input *input)
+{
+    return input != NULL ? input->deadzone_percent : 0U;
+}
+
 gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input)
 {
     gx_quick_menu_event event = GX_QUICK_MENU_EVENT_NONE;
@@ -66,6 +81,9 @@ gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input)
     }
 
     /* Use the very same P1 sample; do not make a second XamInputGetState call. */
+    gx_controller_apply_deadzone(&input->port[0], input->deadzone_percent);
+    gx_controller_apply_deadzone(&input->port[1], input->deadzone_percent);
+
     event = gx_quick_menu_hotkey_update(
         &input->quick_menu,
         input->sample[0].left_thumb,
