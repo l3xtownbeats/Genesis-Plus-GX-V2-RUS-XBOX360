@@ -24,6 +24,11 @@ if(NOT EXISTS "${IMGUI_DIR}/backends/imgui_impl_xsdk.cpp")
     message(FATAL_ERROR "imgui-xenon xSDK backend not found")
 endif()
 
+set(GX_UI_FONT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/fonts/DejaVuSans.ttf")
+if(NOT EXISTS "${GX_UI_FONT_FILE}")
+    message(FATAL_ERROR "Russian UI font is missing: ${GX_UI_FONT_FILE}")
+endif()
+
 # Static Linking in Genesis Plus GX's upstream Makefile.common excludes these
 # libretro-common VFS modules. The core is nevertheless compiled with
 # USE_LIBRETRO_VFS, so the native XEX must provide their implementations.
@@ -114,7 +119,8 @@ target_include_directories(genesis_plus_gx_xbox360 PRIVATE
     "${IMGUI_DIR}/backends")
 
 target_compile_definitions(genesis_plus_gx_xbox360 PRIVATE
-    IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
+    IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
+    "GX_UI_FONT_PATH=\"${GX_UI_FONT_FILE}\"")
 
 set_target_properties(genesis_plus_gx_xbox360 PROPERTIES
     C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS YES
