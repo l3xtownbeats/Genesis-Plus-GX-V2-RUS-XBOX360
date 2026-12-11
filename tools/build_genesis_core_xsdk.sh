@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+XSDK_SOURCE_DIR="${XSDK_SOURCE_DIR:-$ROOT_DIR/build/deps/xsdk}"
+GENESIS_SOURCE_DIR="${GENESIS_SOURCE_DIR:-$ROOT_DIR/build/deps/Genesis-Plus-GX}"
+XSDK_PREFIX="${XSDK_PREFIX:-$HOME/xsdk-gcc}"
+XSDK_WORK="${XSDK_WORK:-$HOME/xsdk-gcc-work}"
+OUT_DIR="${OUT_DIR:-$ROOT_DIR/out/xsdk-genesis-core}"
+JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+
+EXPECTED_XSDK_COMMIT="9e6de98f6b5d737bce0fecd2864edae94bdd2637"
+EXPECTED_GENESIS_COMMIT="2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0"
+TARGET_PREFIX="$XSDK_PREFIX/bin/powerpc-xsdk-elf-"
+CORE_ARCHIVE="$OUT_DIR/genesis_plus_gx_xsdk.a"
+
+die() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+require_dir() {
+    [[ -d "$1" ]] || die "Required source directory is missing: $1"
+}
+
+require_dir "$XSDK_SOURCE_DIR"
+require_dir "$GENESIS_SOURCE_DIR"
+mkdir -p "$OUT_DIR"
+
+actual_xsdk="$(git -C "$XSDK_SOURCE_DIR" rev-parse HEAD)"
+actual_genesis="$(git -C "$GENESIS_SOURCE_DIR" rev-parse HEAD)"
+[[ "$actual_xsdk" == "$EXPECTED_XSDK_COMMIT" ]] ||
+    die "Unexpected xSDK revision: $actual_xsdk (expected $EXPECTED_XSDK_COMMIT)"
+[[ "$actual_genesis" == "$EXPECTED_GENESIS_COMMIT" ]] ||
+    die "Unexpected Genesis Plus GX revision: $actual_genesis (expected $EXPECTED_GENESIS_COMMIT)"
+
+printf '== Build the pinned xSDK cross toolchain\n'
+PREFIX="$XSDK_PREFIX" WORK="$XSDK_WORK" JOBS="$JOBS" \
+    "$XSDK_SOURCE_DIR/tools/toolchain/build.sh"
+
+export PATH="$XSDK_PREFIX/bin:$PATH"
+TARGET_CC="${TARGET_PREFIX}gcc"
+TARGET_AR="${TARGET_PREFIX}ar"
+TARGET_NM="${TARGET_PREFIX}nm"
+TARGET_SIZE="${TARGET_PREFIX}size"
+
+for tool in "$TARGET_CC" "$TARGET_AR" "$TARGET_NM"; do
+    [[ -x "$tool" ]] || die "xSDK toolchain executable is missing: $tool"
+done
+
+printf '== Build the pinned xSDK runtime and SDK libraries\n'
+make -C "$XSDK_SOURCE_DIR" -j"$JOBS"
+[[ -s "$XSDK_SOURCE_DIR/build/libxsdk.a" ]] ||
+    die "xSDK build did not produce build/libxsdk.a"
+
+printf '== Compile Genesis Plus GX sources using the same xSDK compiler/ABI\n'
+rm -f "$CORE_ARCHIVE"
+make -C "$GENESIS_SOURCE_DIR" -f Makefile.libretro -j"$JOBS" \
+    platform=xenon \
+    CC="$TARGET_CC" \
+    AR="$TARGET_AR" \
+    TARGET="$CORE_ARCHIVE" \
+    PLATFORM_DEFINES="-DALT_RENDERER" \
+    ENDIANNESS_DEFINES="-DBYTE_ORDER=BIG_ENDIAN -DBIG_ENDIAN=4321 -DLITTLE_ENDIAN=1234 -DCPU_IS_BIG_ENDIAN=1 -DWORDS_BIGENDIAN=1" \
+    HAVE_CHD=0 \
+    HAVE_SYS_PARAM=0 \
+    FRONTEND_SUPPORTS_RGB565=1
+
+[[ -s "$CORE_ARCHIVE" ]] || die "Genesis Plus GX core archive was not produced"
+
+printf '== Audit the resulting static core archive\n'
+"$TARGET_AR" t "$CORE_ARCHIVE" > "$OUT_DIR/archive_members.txt"
+"$TARGET_NM" -g --defined-only "$CORE_ARCHIVE" > "$OUT_DIR/defined_symbols.txt"
+if [[ -x "$TARGET_SIZE" ]]; then
+    "$TARGET_SIZE" "$CORE_ARCHIVE" > "$OUT_DIR/archive_size.txt"
+fi
+
+{
+    printf 'artifact=genesis_plus_gx_xsdk.a\n'
+    printf 'artifact_bytes=%s\n' "$(wc -c < "$CORE_ARCHIVE" | tr -d ' ')"
+    printf 'genesis_repository=https://github.com/ekeeke/Genesis-Plus-GX\n'
+    printf 'genesis_commit=%s\n' "$actual_genesis"
+    printf 'xsdk_repository=https://github.com/xenosworks/xsdk\n'
+    printf 'xsdk_commit=%s\n' "$actual_xsdk"
+    printf 'compiler=%s\n' "$("$TARGET_CC" --version | head -n 1)"
+    printf 'archive_members=%s\n' "$(wc -l < "$OUT_DIR/archive_members.txt" | tr -d ' ')"
+    printf 'build_mode=static_core_only_not_xex\n'
+    printf 'platform_selector=xenon (used for upstream source list/static archive rule only)\n'
+    printf 'compiler_override=%s\n' "$TARGET_CC"
+    printf 'defines=ALT_RENDERER;big-endian;RGB565;CHD-disabled;SYS_PARAM-fallback\n'
+    printf 'abi=powerpc-xsdk-elf / xSDK calling convention\n'
+} > "$OUT_DIR/build_manifest.txt"
+
+sha256sum "$CORE_ARCHIVE" "$OUT_DIR/archive_members.txt" \
+    "$OUT_DIR/defined_symbols.txt" "$OUT_DIR/build_manifest.txt" \
+    > "$OUT_DIR/SHA256SUMS"
+
+printf '\nPASS: Genesis Plus GX static core compiled with the pinned xSDK toolchain.\n'
+printf 'NOTE: This is a static core archive, not a linked Xbox 360 XEX.\n'
+printf 'Artifact: %s\n' "$CORE_ARCHIVE"
+printf 'Manifest: %s\n' "$OUT_DIR/build_manifest.txt"
