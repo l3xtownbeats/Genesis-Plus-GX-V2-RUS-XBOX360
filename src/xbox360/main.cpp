@@ -1,0 +1,522 @@
+#include <cstdio>
+#include <cstring>
+
+#include <xsdk/display.h>
+#include <xsdk/gpu.h>
+#include <xsdk/kernel.h>
+#include <xsdk/present.h>
+#include <xsdk/splash.h>
+
+#include "imgui.h"
+#include "backends/imgui_impl_xsdk.h"
+
+#include "audio_output.hpp"
+#include "video_output.hpp"
+
+extern "C" {
+#include "libretro_host.h"
+#include "libretro_static_core_bindings.h"
+#include "launcher_model.h"
+#include "rom_catalog.h"
+}
+
+namespace {
+
+constexpr unsigned kDisplayWidth = 1280U;
+constexpr unsigned kDisplayHeight = 720U;
+constexpr std::size_t kMaxRoms = 512U;
+constexpr const char *kRomRoot = "game:/Roms";
+constexpr const char *kSystemRoot = "game:/system";
+constexpr const char *kSaveRoot = "game:/saves";
+
+static gx_libretro_host g_host;
+static gx_rom_entry g_rom_entries[kMaxRoms];
+static bool g_favorites[kMaxRoms];
+static uint64_t g_last_played[kMaxRoms];
+static std::size_t g_view_indices[kMaxRoms];
+static gx_launcher_model g_library;
+static gx_rom_scan_result g_scan_result;
+static gx_rom_scan_status g_scan_status = GX_ROM_SCAN_ROOT_ERROR;
+static GxVideoOutput g_video;
+static GxAudioOutput g_audio;
+static bool g_library_ready = false;
+static bool g_quit = false;
+static bool g_settings_page = false;
+static bool g_reset_confirmation = false;
+static unsigned g_width = kDisplayWidth;
+static unsigned g_height = kDisplayHeight;
+static uint16_t g_previous_buttons = 0U;
+
+static void video_callback(void *, const void *data, unsigned width,
+                           unsigned height, std::size_t pitch,
+                           enum retro_pixel_format format)
+{
+    g_video.submit_frame(data, width, height, pitch, format);
+}
+
+static std::size_t audio_callback(void *, const int16_t *samples,
+                                  std::size_t frames, double sample_rate)
+{
+    return g_audio.submit(samples, frames, sample_rate);
+}
+
+static void core_message(void *, const char *message, unsigned)
+{
+    if (message != nullptr)
+        std::printf("[Genesis] %s\n", message);
+}
+
+static void core_log(void *, enum retro_log_level, const char *message)
+{
+    if (message != nullptr)
+        std::printf("[Genesis core] %s", message);
+}
+
+static void av_info_changed(void *, const struct retro_system_av_info *)
+{
+    /* The XEX keeps a fixed 720p display; the game viewport follows core geometry. */
+}
+
+static void setup_style()
+{
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.WindowRounding = 8.0f;
+    style.ChildRounding = 6.0f;
+    style.FrameRounding = 5.0f;
+    style.PopupRounding = 6.0f;
+    style.ScrollbarRounding = 8.0f;
+    style.GrabRounding = 5.0f;
+    style.WindowPadding = ImVec2(22.0f, 18.0f);
+    style.FramePadding = ImVec2(13.0f, 9.0f);
+    style.ItemSpacing = ImVec2(10.0f, 10.0f);
+    style.WindowBorderSize = 1.0f;
+    style.FrameBorderSize = 0.0f;
+    style.Colors[ImGuiCol_Text] = ImVec4(0.91f, 0.92f, 0.93f, 1.0f);
+    style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.43f, 0.47f, 0.52f, 1.0f);
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.035f, 0.047f, 0.067f, 1.0f);
+    style.Colors[ImGuiCol_ChildBg] = ImVec4(0.055f, 0.067f, 0.090f, 1.0f);
+    style.Colors[ImGuiCol_PopupBg] = ImVec4(0.055f, 0.067f, 0.090f, 0.98f);
+    style.Colors[ImGuiCol_Border] = ImVec4(0.24f, 0.25f, 0.26f, 0.60f);
+    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.09f, 0.11f, 0.14f, 1.0f);
+    style.Colors[ImGuiCol_Button] = ImVec4(0.12f, 0.13f, 0.15f, 1.0f);
+    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.28f, 0.24f, 0.17f, 1.0f);
+    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.38f, 0.31f, 0.20f, 1.0f);
+    style.Colors[ImGuiCol_Header] = ImVec4(0.15f, 0.15f, 0.15f, 1.0f);
+    style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.30f, 0.25f, 0.17f, 1.0f);
+    style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.38f, 0.31f, 0.20f, 1.0f);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.82f, 0.69f, 0.43f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.82f, 0.69f, 0.43f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.94f, 0.79f, 0.53f, 1.0f);
+    style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.88f, 0.73f, 0.46f, 0.95f);
+    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+}
+
+static bool setup_core()
+{
+    gx_libretro_core_api core = {};
+    if (!gx_libretro_static_core_api_bind(&core))
+        return false;
+
+    gx_libretro_host_io io = {};
+    io.system_directory = kSystemRoot;
+    io.save_directory = kSaveRoot;
+    io.language = RETRO_LANGUAGE_RUSSIAN;
+    io.supported_pixel_formats =
+        GX_LIBRETRO_PIXEL_FORMAT_BIT(RETRO_PIXEL_FORMAT_0RGB1555) |
+        GX_LIBRETRO_PIXEL_FORMAT_BIT(RETRO_PIXEL_FORMAT_RGB565);
+    io.can_duplicate_video_frame = false;
+    io.video_frame = video_callback;
+    io.audio_frames = audio_callback;
+    io.message = core_message;
+    io.log_message = core_log;
+    io.av_info_changed = av_info_changed;
+
+    return gx_libretro_host_init(&g_host, &core, &io) == GX_LIBRETRO_HOST_OK;
+}
+
+static void scan_rom_library()
+{
+    std::memset(g_rom_entries, 0, sizeof(g_rom_entries));
+    std::memset(g_favorites, 0, sizeof(g_favorites));
+    std::memset(g_last_played, 0, sizeof(g_last_played));
+    std::memset(&g_scan_result, 0, sizeof(g_scan_result));
+
+    g_scan_status = gx_rom_catalog_scan(
+        kRomRoot,
+        g_host.system_info.valid_extensions,
+        g_rom_entries,
+        kMaxRoms,
+        3U,
+        &g_scan_result);
+
+    const gx_launcher_model_status status = gx_launcher_model_init(
+        &g_library, g_rom_entries, g_favorites, g_last_played,
+        g_scan_result.count, g_view_indices, kMaxRoms);
+    g_library_ready = status != GX_LAUNCHER_MODEL_INVALID_ARGUMENT;
+}
+
+static bool start_runtime()
+{
+    xsdk_splash_show(1200U);
+
+    if (!NT_SUCCESS(xsdk_gpu_open()))
+        return false;
+
+    if (!NT_SUCCESS(xsdk_present_open(
+            XSDK_DISPLAY_720P, 2U, 1U, &g_width, &g_height))) {
+        xsdk_gpu_close();
+        return false;
+    }
+
+    if (!g_video.init()) {
+        xsdk_present_close();
+        xsdk_gpu_close();
+        return false;
+    }
+
+    if (!g_audio.init()) {
+        g_video.shutdown();
+        xsdk_present_close();
+        xsdk_gpu_close();
+        return false;
+    }
+
+    ImGui::CreateContext();
+    setup_style();
+    if (!ImGui_ImplXsdk_Init())
+        return false;
+
+    if (!setup_core())
+        return false;
+
+    scan_rom_library();
+    return true;
+}
+
+static bool start_selected_rom()
+{
+    const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
+    if (entry == nullptr)
+        return false;
+
+    if (gx_libretro_host_load_game(&g_host, entry->path) != GX_LIBRETRO_HOST_OK)
+        return false;
+
+    (void)gx_launcher_model_mark_played(&g_library);
+    return true;
+}
+
+static void process_launcher_input()
+{
+    const INPUT_STATE &physical = g_host.input.physical[0];
+    const uint16_t buttons = physical.gamepad.buttons;
+    const uint16_t pressed =
+        static_cast<uint16_t>(buttons & ~g_previous_buttons);
+
+    if (pressed & INPUT_GAMEPAD_DPAD_UP)
+        gx_launcher_model_move(&g_library, -1);
+    if (pressed & INPUT_GAMEPAD_DPAD_DOWN)
+        gx_launcher_model_move(&g_library, 1);
+    if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+        g_settings_page = !g_settings_page;
+
+    if (!g_settings_page && g_library_ready) {
+        if (pressed & INPUT_GAMEPAD_X)
+            (void)gx_launcher_model_toggle_favorite(&g_library);
+        if (pressed & INPUT_GAMEPAD_Y) {
+            const unsigned next =
+                (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
+            (void)gx_launcher_model_set_sort(
+                &g_library, static_cast<gx_launcher_sort>(next));
+        }
+        if (pressed & INPUT_GAMEPAD_A)
+            (void)start_selected_rom();
+    } else {
+        const gx_libretro_core_options_adapter *adapter =
+            gx_libretro_host_get_options(&g_host);
+        if (adapter != nullptr) {
+            if (pressed & INPUT_GAMEPAD_DPAD_LEFT)
+                (void)gx_libretro_host_cycle_option(
+                    &g_host, adapter->model.selected_value, -1);
+            if (pressed & INPUT_GAMEPAD_DPAD_RIGHT)
+                (void)gx_libretro_host_cycle_option(
+                    &g_host, adapter->model.selected_value, 1);
+        }
+    }
+
+    if (pressed & INPUT_GAMEPAD_BACK)
+        g_quit = true;
+
+    g_previous_buttons = buttons;
+}
+
+static void draw_header()
+{
+    ImGui::SetCursorPos(ImVec2(26.0f, 17.0f));
+    ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f), "GENESIS PLUS GX");
+    ImGui::SameLine(300.0f);
+    if (ImGui::Button("ИГРЫ", ImVec2(120.0f, 42.0f)))
+        g_settings_page = false;
+    ImGui::SameLine();
+    if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f)))
+        g_settings_page = true;
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 230.0f);
+    ImGui::TextDisabled("НАЙДЕНО: %u",
+        static_cast<unsigned>(g_scan_result.count));
+    ImGui::Separator();
+}
+
+static void draw_game_library()
+{
+    draw_header();
+    ImGui::SetCursorPos(ImVec2(24.0f, 88.0f));
+    ImGui::BeginChild("##library-filter", ImVec2(235.0f, 560.0f), true);
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "БИБЛИОТЕКА");
+    ImGui::Separator();
+    if (ImGui::Button("ВСЕ ИГРЫ", ImVec2(-1.0f, 42.0f)))
+        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_ALL);
+    if (ImGui::Button("НЕДАВНИЕ", ImVec2(-1.0f, 42.0f)))
+        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_RECENT);
+    if (ImGui::Button("ИЗБРАННОЕ", ImVec2(-1.0f, 42.0f)))
+        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_FAVORITES);
+    ImGui::Separator();
+    if (ImGui::Button("СМЕНИТЬ СОРТИРОВКУ", ImVec2(-1.0f, 42.0f))) {
+        const unsigned next =
+            (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
+        (void)gx_launcher_model_set_sort(
+            &g_library, static_cast<gx_launcher_sort>(next));
+    }
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+    ImGui::SetCursorPos(ImVec2(278.0f, 88.0f));
+    ImGui::BeginChild("##library-games", ImVec2(560.0f, 560.0f), true);
+    ImGui::Text("ИГРЫ");
+    ImGui::Separator();
+    if (g_scan_status == GX_ROM_SCAN_ROOT_ERROR) {
+        ImGui::TextWrapped("Каталог Roms не найден: %s", kRomRoot);
+    } else if (g_library.view_count == 0U) {
+        ImGui::TextDisabled("В выбранной категории пока нет игр.");
+    } else {
+        for (std::size_t i = 0U; i < g_library.view_count; ++i) {
+            const std::size_t index = g_library.view_indices[i];
+            const bool selected = i == g_library.selected_view;
+            char label[300];
+            std::snprintf(label, sizeof(label), "%s%s",
+                          g_favorites[index] ? "★  " : "",
+                          g_rom_entries[index].name);
+            if (ImGui::Selectable(label, selected,
+                                  ImGuiSelectableFlags_SpanAvailWidth,
+                                  ImVec2(0.0f, 38.0f))) {
+                g_library.selected_view = i;
+                (void)start_selected_rom();
+            }
+            if (ImGui::IsItemFocused())
+                g_library.selected_view = i;
+        }
+    }
+    if (g_library.truncated || g_scan_result.truncated)
+        ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.35f, 1.0f),
+                           "Список ограничен. Увеличьте лимит.");
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+    ImGui::SetCursorPos(ImVec2(850.0f, 88.0f));
+    ImGui::BeginChild("##library-details", ImVec2(382.0f, 560.0f), true);
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "ВЫБРАННАЯ ИГРА");
+    ImGui::Separator();
+    const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
+    if (entry != nullptr) {
+        ImGui::Dummy(ImVec2(0.0f, 30.0f));
+        ImGui::TextWrapped("%s", entry->name);
+        ImGui::Spacing();
+        ImGui::TextDisabled("%s", entry->path);
+        ImGui::TextDisabled("Размер: %llu байт",
+            static_cast<unsigned long long>(entry->size_bytes));
+        ImGui::Dummy(ImVec2(0.0f, 48.0f));
+        if (ImGui::Button("ЗАПУСТИТЬ ИГРУ", ImVec2(-1.0f, 58.0f)))
+            (void)start_selected_rom();
+        if (ImGui::Button("ИЗБРАННОЕ [X]", ImVec2(-1.0f, 42.0f)))
+            (void)gx_launcher_model_toggle_favorite(&g_library);
+    } else {
+        ImGui::TextDisabled("Выберите игру в списке.");
+    }
+    ImGui::EndChild();
+}
+
+static void draw_settings()
+{
+    draw_header();
+    ImGui::SetCursorPos(ImVec2(28.0f, 90.0f));
+    ImGui::BeginChild("##settings-content", ImVec2(1220.0f, 550.0f), true);
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "НАСТРОЙКИ ЯДРА");
+    ImGui::Separator();
+
+    const gx_libretro_core_options_adapter *adapter =
+        gx_libretro_host_get_options(&g_host);
+    if (adapter == nullptr) {
+        ImGui::TextDisabled("Ядро не передало параметры.");
+    } else {
+        for (std::size_t i = 0U; i < gx_libretro_core_options_count(adapter); ++i) {
+            const gx_core_setting_source *source =
+                gx_core_settings_get_source(&adapter->model, i);
+            if (source == nullptr)
+                continue;
+            ImGui::Text("%s", source->label);
+            ImGui::SameLine(520.0f);
+            ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
+                               "%s", gx_libretro_core_options_get_value_label(adapter, i));
+            if (source->description != nullptr)
+                ImGui::TextDisabled("%s", source->description);
+            ImGui::Separator();
+        }
+    }
+    ImGui::TextDisabled("D-PAD — навигация    LB — библиотека    B — назад");
+    ImGui::EndChild();
+}
+
+static void draw_game()
+{
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(static_cast<float>(g_width),
+                                    static_cast<float>(g_height)));
+    ImGui::Begin("##game-view", nullptr,
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+
+    if (g_video.has_frame()) {
+        const float bound_w = static_cast<float>(g_width) - 80.0f;
+        const float bound_h = static_cast<float>(g_height) - 80.0f;
+        const float aspect =
+            static_cast<float>(g_video.frame_width()) /
+            static_cast<float>(g_video.frame_height());
+        float draw_w = bound_w;
+        float draw_h = draw_w / aspect;
+        if (draw_h > bound_h) {
+            draw_h = bound_h;
+            draw_w = draw_h * aspect;
+        }
+        g_video.draw_game_image(
+            (static_cast<float>(g_width) - draw_w) * 0.5f,
+            (static_cast<float>(g_height) - draw_h) * 0.5f,
+            draw_w, draw_h);
+    }
+
+    if (gx_libretro_host_quick_menu_open(&g_host)) {
+        ImGui::SetNextWindowPos(ImVec2(
+            static_cast<float>(g_width) * 0.5f - 230.0f,
+            static_cast<float>(g_height) * 0.5f - 175.0f));
+        ImGui::SetNextWindowSize(ImVec2(460.0f, 350.0f));
+        ImGui::Begin("БЫСТРОЕ МЕНЮ", nullptr,
+            ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+            ImGuiWindowFlags_NoSavedSettings);
+        ImGui::TextDisabled("ИГРА ПРИОСТАНОВЛЕНА");
+        ImGui::Separator();
+        if (ImGui::Button("ПРОДОЛЖИТЬ", ImVec2(-1.0f, 58.0f)))
+            (void)gx_libretro_host_resume_game(&g_host);
+        if (ImGui::Button("ПЕРЕЗАПУСТИТЬ", ImVec2(-1.0f, 48.0f)))
+            g_reset_confirmation = true;
+        if (g_reset_confirmation) {
+            ImGui::TextWrapped("Перезапустить текущую игру?");
+            if (ImGui::Button("ПОДТВЕРДИТЬ", ImVec2(180.0f, 40.0f))) {
+                (void)gx_libretro_host_reset(&g_host);
+                g_reset_confirmation = false;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("ОТМЕНА", ImVec2(120.0f, 40.0f)))
+                g_reset_confirmation = false;
+        }
+        if (ImGui::Button("В БИБЛИОТЕКУ", ImVec2(-1.0f, 42.0f))) {
+            gx_libretro_host_unload_game(&g_host);
+            g_settings_page = false;
+        }
+        ImGui::End();
+    }
+    ImGui::End();
+}
+
+static void shutdown_runtime()
+{
+    gx_libretro_host_deinit(&g_host);
+    g_audio.shutdown();
+    ImGui_ImplXsdk_Shutdown();
+    ImGui::DestroyContext();
+    g_video.shutdown();
+    xsdk_present_close();
+    xsdk_gpu_close();
+}
+
+} // namespace
+
+int main()
+{
+    xsdk_splash_show(1000U);
+
+    if (!NT_SUCCESS(xsdk_gpu_open()))
+        return 1;
+    if (!NT_SUCCESS(xsdk_present_open(
+            XSDK_DISPLAY_720P, 2U, 1U, &g_width, &g_height))) {
+        xsdk_gpu_close();
+        return 1;
+    }
+    if (!g_video.init() || !g_audio.init())
+        return 1;
+
+    ImGui::CreateContext();
+    setup_style();
+    if (!ImGui_ImplXsdk_Init())
+        return 1;
+    if (!setup_core())
+        return 1;
+
+    scan_rom_library();
+
+    while (!g_quit) {
+        (void)gx_libretro_host_poll_input(&g_host);
+        if (gx_libretro_host_is_loaded(&g_host)) {
+            gx_quick_menu_event ignored = GX_QUICK_MENU_EVENT_NONE;
+            (void)gx_libretro_host_run_frame(&g_host, &ignored);
+        }
+
+        (void)g_video.upload_pending();
+
+        if (g_host.input.sampled)
+            ImGui_ImplXsdk_ProcessGamepad(&g_host.input.physical[0].gamepad);
+
+        if (!gx_libretro_host_is_loaded(&g_host)) {
+            const INPUT_STATE &pad = g_host.input.physical[0];
+            const uint16_t buttons = pad.gamepad.buttons;
+            if ((buttons & INPUT_GAMEPAD_LEFT_SHOULDER) &&
+                !(g_previous_buttons & INPUT_GAMEPAD_LEFT_SHOULDER))
+                g_settings_page = !g_settings_page;
+            process_launcher_input();
+        }
+
+        ImGui_ImplXsdk_NewFrame(g_width, g_height);
+        ImGui::NewFrame();
+        if (gx_libretro_host_is_loaded(&g_host))
+            draw_game();
+        else if (g_settings_page)
+            draw_settings();
+        else
+            draw_game_library();
+        ImGui::Render();
+
+        void *backbuffer = nullptr;
+        if (NT_SUCCESS(xsdk_present_begin(&backbuffer, 100U)) &&
+            backbuffer != nullptr) {
+            xsdk_gpu_set_target(g_width, g_height);
+            ImGui_ImplXsdk_RenderDrawData(ImGui::GetDrawData());
+            xsdk_gpu_resolve(backbuffer, g_width, g_height, 0xFF080B12U);
+            xsdk_present_end();
+            if (gx_libretro_host_is_loaded(&g_host))
+                g_video.mark_current_texture_used();
+        }
+
+        gx_libretro_host_end_frontend_frame(&g_host);
+    }
+
+    shutdown_runtime();
+    return 0;
+}
