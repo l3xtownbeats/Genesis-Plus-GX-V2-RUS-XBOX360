@@ -98,10 +98,11 @@ static void test_root_categories_match_full_settings_tree(void)
         assert(item.kind == GX_SETTINGS_ITEM_SUBMENU);
         assert(item.enabled);
     }
-    assert(strcmp(item.label, "System") == 0);
+    assert(strcmp(item.label, "Система") == 0);
     assert(gx_settings_menu_handle_input(
         &menu, GX_SETTINGS_INPUT_CONFIRM) == GX_SETTINGS_MENU_PAGE_CHANGED);
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_DISPLAY);
+    assert(strcmp(gx_settings_menu_page_title(GX_SETTINGS_PAGE_DISPLAY), "Экран") == 0);
     assert(gx_settings_menu_depth(&menu) == 2U);
 }
 
@@ -123,6 +124,7 @@ static void test_display_choice_updates_live_video_settings(void)
     assert(gx_settings_menu_get_item(&menu, 0U, &item));
     assert(item.kind == GX_SETTINGS_ITEM_CHOICE);
     assert(strcmp(item.id, "display.aspect") == 0);
+    assert(strcmp(item.label, "Соотношение сторон") == 0);
     assert(item.value == GX_VIDEO_ASPECT_4_3);
     assert(item.choice_count == 2U);
 
@@ -165,6 +167,7 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
 
     assert(gx_settings_menu_get_item(&menu, 0U, &smoothing));
     assert(smoothing.kind == GX_SETTINGS_ITEM_TOGGLE);
+    assert(strcmp(smoothing.label, "Сглаживание текстур") == 0);
     assert(smoothing.value == 0);
     assert(strstr(smoothing.value_text, "OFF") != NULL);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
@@ -253,6 +256,7 @@ static void test_controls_deadzone_slider_updates_live_input(void)
     assert(gx_settings_menu_get_item(&menu, 2U, &item));
     assert(item.kind == GX_SETTINGS_ITEM_SLIDER);
     assert(strcmp(item.id, "controls.deadzone") == 0);
+    assert(strcmp(item.label, "Мёртвая зона стиков") == 0);
     assert(item.minimum == 0 && item.maximum == 50 && item.step == 5);
     assert(strcmp(item.suffix, "%") == 0);
     assert(item.value == 0);
