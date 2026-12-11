@@ -575,17 +575,51 @@ Xenia smoke test и статический анализ — предварите
 
 ## 13. Текущее состояние и следующий инженерный блокер
 
-На момент последней проверки работа находится на стадии спецификации, аудита и выбора технической архитектуры. Draft PR #2 содержит документационные и конфигурационные материалы; в нём нет полноценного нативного C/C++ host/core build tree и нет подтверждённого нового XEX с обновлённым интерфейсом.
+**Сводка на 11 декабря 2026 года.** Работа перешла от одной документации к проверяемым C-модулям фронтенда и libretro host bridge. PR #2 остаётся Draft. Новый production XEX и аппаратное подтверждение пока отсутствуют.
 
-**Следующий блокер — воспроизводимая сборка Genesis Plus GX core именно под xSDK ABI и получение минимального XEX.** Исходная ревизия core закреплена; xSDK toolchain и способ упаковки XEX исследованы. Теперь нужен отдельный CMake/build target, который компилирует исходники core тем же `powerpc-xsdk-elf-gcc`, что и host, затем проходит link/runtime проверки.
+### 13.1 Что уже реализовано в ветке
 
-Важно различать три найденные среды: Xenon/libxenon GCC, legacy XEDK/MSVC 2010 и текущий xSDK GCC 15.3. Наличие Xbox 360 targets в upstream Makefile не доказывает, что их готовые библиотеки совместимы с xSDK. Не переходить к интеграции UI/core, пока минимальная сборка под единый ABI не подтверждена.
+- Переносимый автомат Quick Menu: мгновенное L3+R3, edge-trigger, latch, повторное вооружение после полного отпускания и блокирование утечки сочетания в core.
+- Контроллерное отображение Xbox pad → libretro, с раздельными портами P1/P2.
+- XSDK input adapter: один XAM poll каждого user slot за кадр, общий P1 snapshot для хоткея, чтение состояния core из кэша.
+- ROM extension filter, ограниченный рекурсивный каталог ROM и launcher model с сортировкой, поиском, недавними, избранным и сохранением выбора в модели.
+- Модель настроек ядра и безопасный config store с backup/restore.
+- Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
+- Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
+- Host unit tests для Quick Menu, XSDK input adapter, libretro Core Options и libretro host bridge.
 
-### Последнее утверждённое решение по быстрому меню
+### 13.2 Проверки CI
 
-**L3 + R3 одновременно; меню открывается сразу по нажатию. Без удержания 0,8 секунды и без долгого ожидания. SELECT и START остаются игровыми кнопками.**
+Последний подтверждённый host CI run #118 для commit `dfb297f2a2ef6978ab5908dceb30add0d1e4ef0d` завершился **success**:
+- configure прошёл;
+- все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
+- CTest прошёл полностью: **10/10 тестов**.
 
----
+В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
+
+### 13.3 Target build — текущая точка
+
+Созданы:
+- `tools/build_genesis_core_xsdk.sh` — фиксирует SHA исходников и собирает core с тем же компилятором/ABI, что и xSDK;
+- `.github/workflows/xsdk-genesis-core-build.yml` — экспериментальный CI для построения статического Genesis Plus GX core archive;
+- `docs/XSDK_CORE_BRIDGE_TOOLCHAIN_RU.md` — таблица несовместимых Xbox 360 toolchain и журнал target bring-up.
+
+В upstream подтверждены отдельные Xenon/libxenon и XEDK/MSVC 2010 targets. Их готовые объектные библиотеки нельзя автоматически связывать с современным xSDK GCC 15.3 / `powerpc-xsdk-elf`; все core и host objects должны собираться в одной ABI-среде.
+
+Экспериментальные xSDK workflow #3 и #4 запускались; на момент этой сводки успешный артефакт core archive ещё не подтверждён. Нельзя считать target build пройденным, пока не получен настоящий архив, manifest и SHA-256. Даже успешная статическая библиотека ещё не является XEX.
+
+### 13.4 Что ещё не готово
+
+- Нет нового связанного Xbox 360 XEX с Genesis Plus GX и нашим host.
+- Нет полноценного Xenos video renderer/presentation path, который выводит кадры core на экран.
+- Нет завершённого audio output/feeder path для реального runtime.
+- Quick Menu state machine умеет приостанавливать вызов core, но полноценная визуальная overlay-панель ещё не подключена к renderer.
+- NOIR / CHAMPAGNE launcher, видимая библиотека ROM и полный центр настроек пока не собраны в runtime UI.
+- Нет проверки запуска и длительной игры на реальной Xbox 360 Freeboot/RGH/JTAG.
+
+### Следующий инженерный gate
+
+**Закрыть воспроизводимую сборку Genesis Plus GX core под xSDK ABI, затем связать минимальный xSDK XEX host с core.** После этого последовательно подключить Xenos presentation, audio, реальные callbacks, меню и launcher. Не переходить к заявлениям о release candidate до получения XEX, manifest/SHA-256 и полного аппаратного теста на Xbox 360.
 
 ## 14. Правило ведения журнала
 
