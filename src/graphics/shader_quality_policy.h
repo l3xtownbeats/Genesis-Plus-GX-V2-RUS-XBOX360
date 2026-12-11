@@ -25,12 +25,13 @@ typedef struct gx_shader_quality_profile {
 } gx_shader_quality_profile;
 
 /*
- * Strict allowlist for the Xbox 360 shader menu.
+ * Strict allowlist for Xbox 360 renderer-quality profiles.
  *
- * Only the direct stock.cg path with nearest-neighbour sampling is approved.
- * Unvalidated effects are intentionally absent rather than shown as selectable.
- * The file path is accepted only as the exact relative path below; callers must
- * not build paths from user input.
+ * The current build exposes a renderer-native Pixel Perfect profile:
+ * Point/Nearest sampling, zero external shader passes, zero LUTs and no FBO.
+ * No external shader asset is approved because this branch does not package
+ * a shader runtime or a verified Xenos-compatible shader file. Keep unknown
+ * or untested effects hidden until the runtime and assets are actually added.
  */
 size_t gx_shader_quality_profile_count(void);
 const gx_shader_quality_profile *gx_shader_quality_profile_at(size_t index);
