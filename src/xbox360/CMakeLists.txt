@@ -51,8 +51,11 @@ add_library(genesis_imgui STATIC
     "${IMGUI_DIR}/imgui.cpp"
     "${IMGUI_DIR}/imgui_draw.cpp"
     "${IMGUI_DIR}/imgui_tables.cpp"
-    "${IMGUI_DIR}/imgui_widgets.cpp")
-target_include_directories(genesis_imgui PUBLIC "${IMGUI_DIR}")
+    "${IMGUI_DIR}/imgui_widgets.cpp"
+    "${IMGUI_DIR}/backends/imgui_impl_xsdk.cpp")
+target_include_directories(genesis_imgui PUBLIC
+    "${IMGUI_DIR}"
+    "${IMGUI_DIR}/backends")
 target_compile_definitions(genesis_imgui PUBLIC IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
 set_target_properties(genesis_imgui PROPERTIES
     CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS YES)
