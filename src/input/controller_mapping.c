@@ -9,6 +9,16 @@ static void gx_set_button(uint16_t *mask, unsigned button_id, bool down)
         *mask = (uint16_t)(*mask | (uint16_t)(1U << button_id));
 }
 
+static int16_t gx_invert_axis(int16_t value)
+{
+    const int32_t inverted = -(int32_t)value;
+    if (inverted > INT16_MAX)
+        return INT16_MAX;
+    if (inverted < INT16_MIN)
+        return INT16_MIN;
+    return (int16_t)inverted;
+}
+
 void gx_controller_map_to_libretro(const gx_xbox_pad_sample *sample,
                                    gx_libretro_pad_state *output)
 {
@@ -42,9 +52,9 @@ void gx_controller_map_to_libretro(const gx_xbox_pad_sample *sample,
 
     /* L3/R3 are reserved for the immediate quick-menu chord, not Genesis input. */
     output->analog[0][0] = sample->thumb_lx;
-    output->analog[0][1] = (int16_t)-sample->thumb_ly;
+    output->analog[0][1] = gx_invert_axis(sample->thumb_ly);
     output->analog[1][0] = sample->thumb_rx;
-    output->analog[1][1] = (int16_t)-sample->thumb_ry;
+    output->analog[1][1] = gx_invert_axis(sample->thumb_ry);
 }
 
 bool gx_controller_libretro_button(const gx_libretro_pad_state *state,
