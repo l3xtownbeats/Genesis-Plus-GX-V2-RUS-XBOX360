@@ -21,17 +21,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y p7zip-full
 
-      - name: Test and extract multipart archive
+      - name: Test and extract all repository archives
         shell: bash
         run: |
           set -euo pipefail
           test -s "Genesis GX.part1.rar"
           test -s "Genesis GX.part2.rar"
+          test -s "Genesis Plus GX V2 RUS XBOX360.rar"
           7z t "Genesis GX.part1.rar"
-          mkdir -p extracted out/source_snapshot
-          7z x -y -o"$PWD/extracted" "Genesis GX.part1.rar"
-          find extracted -type f -printf '%P\t%s bytes\n' | sort > out/archive_inventory.tsv
-          find extracted -type f | wc -l > out/extracted_file_count.txt
+          7z t "Genesis Plus GX V2 RUS XBOX360.rar"
+          mkdir -p extracted_parts extracted_release out/source_snapshot
+          7z x -y -o"$PWD/extracted_parts" "Genesis GX.part1.rar"
+          7z x -y -o"$PWD/extracted_release" "Genesis Plus GX V2 RUS XBOX360.rar"
+          {
+            echo "[Genesis GX.part1.rar + part2]"
+            find extracted_parts -type f -printf '%P\t%s bytes\n' | sort
+            echo
+            echo "[Genesis Plus GX V2 RUS XBOX360.rar]"
+            find extracted_release -type f -printf '%P\t%s bytes\n' | sort
+          } > out/archive_inventory.tsv
+          {
+            echo "multipart_files=$(find extracted_parts -type f | wc -l)"
+            echo "release_files=$(find extracted_release -type f | wc -l)"
+          } > out/extracted_file_count.txt
 
       - name: Collect source and build files only
         shell: bash
@@ -40,7 +52,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import shutil
-          root = Path("extracted")
+          roots = [Path("extracted_parts"), Path("extracted_release")]
           out = Path("out/source_snapshot")
           exts = {
               ".c", ".h", ".cc", ".hh", ".cpp", ".hpp", ".cxx", ".hxx",
@@ -56,17 +68,16 @@ jobs:
               "LICENSE", "COPYING", "NOTICE"
           }
           copied = []
-          for p in root.rglob("*"):
-              if not p.is_file():
-                  continue
-              if p.suffix in exts or p.name in exact:
-                  rel = p.relative_to(root)
+          for root in roots:
+              for p in root.rglob("*"):
+                  if not p.is_file() or not (p.suffix in exts or p.name in exact):
+                      continue
+                  rel = Path(root.name) / p.relative_to(root)
                   target = out / rel
                   target.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(p, target)
                   copied.append((str(rel), p.stat().st_size))
-          report = Path("out/source_manifest.tsv")
-          report.write_text(
+          Path("out/source_manifest.tsv").write_text(
               "path\tsize_bytes\n" +
               "".join(f"{name}\t{size}\n" for name, size in sorted(copied)),
               encoding="utf-8"
