@@ -372,8 +372,55 @@ static void draw_settings()
     draw_header();
     ImGui::SetCursorPos(ImVec2(28.0f, 90.0f));
     ImGui::BeginChild("##settings-content", ImVec2(1220.0f, 550.0f), true);
-    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "НАСТРОЙКИ ЯДРА");
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "НАСТРОЙКИ ЭМУЛЯТОРА");
     ImGui::Separator();
+
+    const gx_video_settings *video_settings =
+        gx_libretro_host_get_video_settings(&g_host);
+    if (video_settings != nullptr) {
+        ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "ЭКРАН");
+        const char *aspect_label =
+            gx_video_settings_aspect_label(video_settings->aspect);
+        if (ImGui::BeginCombo("Соотношение сторон",
+                              aspect_label != nullptr ? aspect_label : "—")) {
+            const bool aspect_4_3 =
+                video_settings->aspect == GX_VIDEO_ASPECT_4_3;
+            if (ImGui::Selectable("4:3 — оригинальный формат", aspect_4_3)) {
+                if (gx_libretro_host_set_video_aspect(
+                        &g_host, GX_VIDEO_ASPECT_4_3))
+                    mark_settings_dirty();
+            }
+            if (aspect_4_3)
+                ImGui::SetItemDefaultFocus();
+
+            const bool aspect_16_9 =
+                video_settings->aspect == GX_VIDEO_ASPECT_16_9;
+            if (ImGui::Selectable("16:9 — широкий экран", aspect_16_9)) {
+                if (gx_libretro_host_set_video_aspect(
+                        &g_host, GX_VIDEO_ASPECT_16_9))
+                    mark_settings_dirty();
+            }
+            if (aspect_16_9)
+                ImGui::SetItemDefaultFocus();
+            ImGui::EndCombo();
+        }
+
+        bool smoothing = video_settings->smoothing_enabled;
+        if (ImGui::Checkbox("Сглаживание (Linear)", &smoothing)) {
+            if (gx_libretro_host_set_video_smoothing(&g_host, smoothing))
+                mark_settings_dirty();
+        }
+
+        ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "УПРАВЛЕНИЕ");
+        int deadzone = static_cast<int>(
+            gx_libretro_host_get_stick_deadzone(&g_host));
+        if (ImGui::SliderInt("Мёртвая зона стиков", &deadzone, 0, 50, "%d%%")) {
+            if (gx_libretro_host_set_stick_deadzone(
+                    &g_host, static_cast<unsigned>(deadzone)))
+                mark_settings_dirty();
+        }
+        ImGui::Separator();
+    }
 
     const gx_libretro_core_options_adapter *adapter =
         gx_libretro_host_get_options(&g_host);
@@ -441,9 +488,15 @@ static void draw_game()
     if (g_video.has_frame()) {
         const float bound_w = static_cast<float>(g_width) - 80.0f;
         const float bound_h = static_cast<float>(g_height) - 80.0f;
+        const gx_video_settings *video_settings =
+            gx_libretro_host_get_video_settings(&g_host);
         const float aspect =
-            static_cast<float>(g_video.frame_width()) /
-            static_cast<float>(g_video.frame_height());
+            video_settings != nullptr &&
+            video_settings->aspect == GX_VIDEO_ASPECT_16_9
+                ? (16.0f / 9.0f)
+                : (4.0f / 3.0f);
+        const bool smoothing_enabled =
+            video_settings != nullptr && video_settings->smoothing_enabled;
         float draw_w = bound_w;
         float draw_h = draw_w / aspect;
         if (draw_h > bound_h) {
@@ -453,7 +506,7 @@ static void draw_game()
         g_video.draw_game_image(
             (static_cast<float>(g_width) - draw_w) * 0.5f,
             (static_cast<float>(g_height) - draw_h) * 0.5f,
-            draw_w, draw_h);
+            draw_w, draw_h, smoothing_enabled);
     }
 
     if (gx_libretro_host_quick_menu_open(&g_host)) {
