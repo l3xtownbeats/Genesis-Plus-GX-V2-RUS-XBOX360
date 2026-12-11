@@ -26,6 +26,13 @@ if(GX_BUILD_HOST_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/input")
     set_target_properties(gx_input_mapping PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
+    add_library(gx_shader_quality_policy STATIC
+        src/graphics/shader_quality_policy.c)
+    target_include_directories(gx_shader_quality_policy PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics")
+    set_target_properties(gx_shader_quality_policy PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
     add_library(gx_core_settings STATIC src/settings/core_settings_model.c)
     target_include_directories(gx_core_settings PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
@@ -64,6 +71,10 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(core_settings_model_test tests/core_settings_model_test.c)
     target_link_libraries(core_settings_model_test PRIVATE gx_core_settings)
 
+    add_executable(shader_quality_policy_test
+        tests/shader_quality_policy_test.c)
+    target_link_libraries(shader_quality_policy_test PRIVATE gx_shader_quality_policy)
+
     add_executable(config_store_test tests/config_store_test.c)
     target_link_libraries(config_store_test PRIVATE gx_config_store)
 
@@ -74,7 +85,8 @@ if(GX_BUILD_HOST_TESTS)
 
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping
-                       gx_core_settings gx_config_store gx_xsdk_input_adapter)
+                       gx_core_settings gx_config_store gx_xsdk_input_adapter
+                       gx_shader_quality_policy)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
@@ -90,6 +102,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME launcher_model COMMAND launcher_model_test)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
+    add_test(NAME shader_quality_policy COMMAND shader_quality_policy_test)
     add_test(NAME config_store COMMAND config_store_test)
     add_test(NAME xsdk_dual_controller_input_adapter COMMAND xsdk_input_adapter_test)
 
