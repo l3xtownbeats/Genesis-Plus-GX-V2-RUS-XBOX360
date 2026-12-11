@@ -104,9 +104,10 @@ void gx_libretro_host_deinit(gx_libretro_host *host);
 gx_libretro_host_status gx_libretro_host_reset(gx_libretro_host *host);
 
 /*
- * Samples both physical pads once before retro_run(). The core's input_poll
- * callback is suppressed for this frame and input_state reads only snapshots.
- * PAUSED means the Quick Menu is open or L3+R3 is still being released.
+ * Samples both physical pads once for the frontend. With no ROM loaded the
+ * in-game L3+R3 chord is disabled. During gameplay the chord is processed
+ * before retro_run(); input_state reads the cached snapshots.
+ * PAUSED means the Quick Menu or a release gate blocks the core.
  */
 /* Poll both pads exactly once; a subsequent run_frame reuses this snapshot. */
 gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host);
