@@ -34,11 +34,14 @@ actual_genesis="$(git -C "$GENESIS_SOURCE_DIR" rev-parse HEAD)"
 [[ "$actual_genesis" == "$EXPECTED_GENESIS_COMMIT" ]] ||
     die "Unexpected Genesis Plus GX revision: $actual_genesis (expected $EXPECTED_GENESIS_COMMIT)"
 
-printf '== Build the pinned xSDK cross toolchain\n'
-PREFIX="$XSDK_PREFIX" WORK="$XSDK_WORK" JOBS="$JOBS" \
-    "$XSDK_SOURCE_DIR/tools/toolchain/build.sh"
-
 export PATH="$XSDK_PREFIX/bin:$PATH"
+if [[ ! -x "${TARGET_PREFIX}gcc" || ! -x "${TARGET_PREFIX}ar" || ! -x "${TARGET_PREFIX}nm" ]]; then
+    printf '== Build the pinned xSDK cross toolchain\n'
+    PREFIX="$XSDK_PREFIX" WORK="$XSDK_WORK" JOBS="$JOBS" \
+        "$XSDK_SOURCE_DIR/tools/toolchain/build.sh"
+else
+    printf '== Reuse the cached xSDK cross toolchain at %s\n' "$XSDK_PREFIX"
+fi
 TARGET_CC="${TARGET_PREFIX}gcc"
 TARGET_AR="${TARGET_PREFIX}ar"
 TARGET_NM="${TARGET_PREFIX}nm"
