@@ -551,27 +551,26 @@ static void draw_game()
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
 
     if (g_video.has_frame()) {
-        const float bound_w = static_cast<float>(g_width) - 80.0f;
-        const float bound_h = static_cast<float>(g_height) - 80.0f;
+        gx_video_settings default_settings;
         const gx_video_settings *video_settings =
             gx_libretro_host_get_video_settings(&g_host);
-        const float aspect =
-            video_settings != nullptr &&
-            video_settings->aspect == GX_VIDEO_ASPECT_16_9
-                ? (16.0f / 9.0f)
-                : (4.0f / 3.0f);
-        const bool smoothing_enabled =
-            video_settings != nullptr && video_settings->smoothing_enabled;
-        float draw_w = bound_w;
-        float draw_h = draw_w / aspect;
-        if (draw_h > bound_h) {
-            draw_h = bound_h;
-            draw_w = draw_h * aspect;
+        gx_video_viewport viewport;
+
+        if (video_settings == nullptr) {
+            gx_video_settings_init(&default_settings);
+            video_settings = &default_settings;
         }
-        g_video.draw_game_image(
-            (static_cast<float>(g_width) - draw_w) * 0.5f,
-            (static_cast<float>(g_height) - draw_h) * 0.5f,
-            draw_w, draw_h, smoothing_enabled);
+
+        /* Use the tested 64-bit viewport policy; preserve aspect and center it. */
+        if (gx_video_settings_compute_viewport(
+                video_settings, g_width, g_height, &viewport)) {
+            g_video.draw_game_image(
+                static_cast<float>(viewport.x),
+                static_cast<float>(viewport.y),
+                static_cast<float>(viewport.width),
+                static_cast<float>(viewport.height),
+                video_settings->smoothing_enabled);
+        }
     }
 
     if (gx_libretro_host_quick_menu_open(&g_host)) {
