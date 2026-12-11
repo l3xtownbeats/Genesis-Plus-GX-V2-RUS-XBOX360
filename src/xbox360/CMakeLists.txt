@@ -72,6 +72,7 @@ add_executable(genesis_plus_gx_xbox360
     ../settings/core_settings_model.c
     ../settings/config_store.c
     ../settings/frontend_settings_codec.c
+    ../menu/settings_menu.c
 
     ../platform/libretro_core_options_adapter.c
     ../platform/libretro_static_core_bindings.c
