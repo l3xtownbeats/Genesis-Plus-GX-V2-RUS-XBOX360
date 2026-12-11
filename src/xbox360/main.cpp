@@ -365,8 +365,18 @@ static void process_launcher_input()
 
     if (g_settings_page) {
         handle_settings_input(physical, pressed);
-    } else if ((pressed & INPUT_GAMEPAD_BACK) != 0U) {
-        g_quit = true;
+    } else {
+        if ((pressed & INPUT_GAMEPAD_X) != 0U &&
+            gx_launcher_model_current(&g_library) != nullptr)
+            (void)gx_launcher_model_toggle_favorite(&g_library);
+        if ((pressed & INPUT_GAMEPAD_Y) != 0U) {
+            const unsigned next =
+                (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
+            (void)gx_launcher_model_set_sort(
+                &g_library, static_cast<gx_launcher_sort>(next));
+        }
+        if ((pressed & INPUT_GAMEPAD_BACK) != 0U)
+            g_quit = true;
     }
 
     /* Settings writes are deferred until an explicit exit/save point. */
@@ -399,111 +409,159 @@ static void draw_header()
 static void draw_game_library()
 {
     draw_header();
-    ImGui::SetCursorPos(ImVec2(24.0f, 88.0f));
-    ImGui::BeginChild("##library-filter", ImVec2(235.0f, 560.0f), true);
-    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "БИБЛИОТЕКА");
+
+    /* NOIR / CHAMPAGNE launcher: fixed 720p-safe geometry, no costly effects. */
+    ImGui::SetCursorPos(ImVec2(24.0f, 82.0f));
+    ImGui::BeginChild("##library-filter", ImVec2(222.0f, 566.0f), true);
+    ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f), "КОЛЛЕКЦИЯ");
+    ImGui::TextDisabled("%u ИГР В БИБЛИОТЕКЕ",
+        static_cast<unsigned>(g_scan_result.count));
     ImGui::Separator();
-    if (ImGui::Button("ВСЕ ИГРЫ", ImVec2(-1.0f, 42.0f)))
-        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_ALL);
-    if (ImGui::Button("НЕДАВНИЕ", ImVec2(-1.0f, 42.0f)))
-        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_RECENT);
-    if (ImGui::Button("ИЗБРАННОЕ", ImVec2(-1.0f, 42.0f)))
-        (void)gx_launcher_model_set_filter(&g_library, GX_LAUNCHER_FILTER_FAVORITES);
+
+    const auto category_button = [](const char *label,
+                                    gx_launcher_filter filter) {
+        const bool active = g_library.filter == filter;
+        if (active)
+            ImGui::PushStyleColor(ImGuiCol_Button,
+                ImVec4(0.31f, 0.25f, 0.16f, 1.0f));
+        const bool clicked = ImGui::Button(label, ImVec2(-1.0f, 48.0f));
+        if (active)
+            ImGui::PopStyleColor();
+        if (clicked)
+            (void)gx_launcher_model_set_filter(&g_library, filter);
+    };
+    category_button("ВСЕ ИГРЫ", GX_LAUNCHER_FILTER_ALL);
+    category_button("НЕДАВНИЕ", GX_LAUNCHER_FILTER_RECENT);
+    category_button("ИЗБРАННОЕ", GX_LAUNCHER_FILTER_FAVORITES);
+
+    ImGui::Spacing();
     ImGui::Separator();
-    if (ImGui::Button("СМЕНИТЬ СОРТИРОВКУ", ImVec2(-1.0f, 42.0f))) {
-        const unsigned next =
-            (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "СОРТИРОВКА");
+    static const char *sort_names[] = {
+        "ИМЯ: А — Я", "ИМЯ: Я — А", "СНАЧАЛА НЕДАВНИЕ", "СНАЧАЛА БОЛЬШИЕ"
+    };
+    const unsigned sort_index = static_cast<unsigned>(g_library.sort);
+    ImGui::TextWrapped("%s", sort_names[sort_index < 4U ? sort_index : 0U]);
+    if (ImGui::Button("ИЗМЕНИТЬ [Y]", ImVec2(-1.0f, 42.0f))) {
+        const unsigned next = (sort_index + 1U) % 4U;
         (void)gx_launcher_model_set_sort(
             &g_library, static_cast<gx_launcher_sort>(next));
     }
     ImGui::EndChild();
 
     ImGui::SameLine();
-    ImGui::SetCursorPos(ImVec2(278.0f, 88.0f));
-    ImGui::BeginChild("##library-games", ImVec2(560.0f, 560.0f), true);
-    ImGui::Text("ИГРЫ");
+    ImGui::SetCursorPos(ImVec2(260.0f, 82.0f));
+    ImGui::BeginChild("##library-games", ImVec2(590.0f, 566.0f), true);
+    ImGui::TextColored(ImVec4(0.91f, 0.92f, 0.93f, 1.0f), "МОЯ КОЛЛЕКЦИЯ");
+    ImGui::SameLine();
+    ImGui::TextDisabled(" / %u",
+        static_cast<unsigned>(g_library.view_count));
     ImGui::SetNextItemWidth(-1.0f);
     if (ImGui::InputTextWithHint(
-            "##rom-search", "ПОИСК ИГРЫ...", g_rom_search,
-            sizeof(g_rom_search))) {
+            "##rom-search", "ПОИСК ПО НАЗВАНИЮ ИЛИ ПУТИ...",
+            g_rom_search, sizeof(g_rom_search))) {
         (void)gx_launcher_model_set_search(&g_library, g_rom_search);
     }
     ImGui::Separator();
+
     if (g_scan_status == GX_ROM_SCAN_ROOT_ERROR) {
         ImGui::TextWrapped("Каталог Roms не найден: %s", kRomRoot);
+        ImGui::TextDisabled("Создайте папку Roms рядом с эмулятором.");
     } else if (g_library.view_count == 0U) {
-        if (g_rom_search[0] != '\0')
+        if (g_rom_search[0] != '\\0')
             ImGui::TextDisabled("По запросу ничего не найдено.");
+        else if (g_library.filter == GX_LAUNCHER_FILTER_RECENT)
+            ImGui::TextDisabled("Запущенные игры появятся здесь.");
+        else if (g_library.filter == GX_LAUNCHER_FILTER_FAVORITES)
+            ImGui::TextDisabled("Добавляйте игры в избранное кнопкой X.");
         else
-            ImGui::TextDisabled("В выбранной категории пока нет игр.");
+            ImGui::TextDisabled("В каталоге пока нет поддерживаемых ROM.");
     } else {
-        /* Clip the ROM list: only visible rows are submitted to ImGui each frame. */
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(g_library.view_count), 48.0f);
         while (clipper.Step()) {
             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                const std::size_t i = static_cast<std::size_t>(row);
-                const std::size_t index = g_library.view_indices[i];
-                const bool selected = i == g_library.selected_view;
+                const std::size_t view = static_cast<std::size_t>(row);
+                const std::size_t index = g_library.view_indices[view];
+                const bool selected = view == g_library.selected_view;
                 char label[300];
-                std::snprintf(label, sizeof(label), "%s%s",
-                              g_favorites[index] ? "★  " : "",
-                              g_rom_entries[index].name);
+                std::snprintf(label, sizeof(label), "%s  %s",
+                    g_favorites[index] ? "★" : " ",
+                    g_rom_entries[index].name);
                 ImGui::PushID(static_cast<int>(index));
-                if (ImGui::Selectable(label, selected,
-                                      ImGuiSelectableFlags_None,
-                                      ImVec2(0.0f, 38.0f))) {
-                    /* Selection and launch are separate, deliberate actions. */
-                    g_library.selected_view = i;
-                }
                 if (selected)
-                    ImGui::SetItemDefaultFocus();
+                    ImGui::PushStyleColor(ImGuiCol_Header,
+                        ImVec4(0.30f, 0.24f, 0.15f, 0.95f));
+                if (ImGui::Selectable(label, selected,
+                        ImGuiSelectableFlags_None, ImVec2(0.0f, 40.0f)))
+                    g_library.selected_view = view;
+                if (selected)
+                    ImGui::PopStyleColor();
                 if (ImGui::IsItemFocused())
-                    g_library.selected_view = i;
+                    g_library.selected_view = view;
                 ImGui::PopID();
             }
         }
     }
-    if (g_library.truncated || g_scan_result.truncated)
+    if (g_library.truncated || g_scan_result.truncated) {
+        ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.35f, 1.0f),
-                           "Список ограничен. Увеличьте лимит.");
+                           "ВНИМАНИЕ: ДОСТИГНУТ ЛИМИТ БИБЛИОТЕКИ");
+    }
     ImGui::EndChild();
 
     ImGui::SameLine();
-    ImGui::SetCursorPos(ImVec2(850.0f, 88.0f));
-    ImGui::BeginChild("##library-details", ImVec2(382.0f, 560.0f), true);
-    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "ВЫБРАННАЯ ИГРА");
+    ImGui::SetCursorPos(ImVec2(862.0f, 82.0f));
+    ImGui::BeginChild("##library-details", ImVec2(394.0f, 566.0f), true);
+    ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f), "СЕЙЧАС ВЫБРАНО");
     ImGui::Separator();
     const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
     if (entry != nullptr) {
-        ImGui::Dummy(ImVec2(0.0f, 30.0f));
+        /* Artwork slot is deliberately a neutral placeholder until real
+         * per-ROM artwork discovery and texture lifetime are implemented. */
+        ImGui::BeginChild("##artwork-placeholder", ImVec2(-1.0f, 174.0f), true);
+        ImGui::SetCursorPosY(48.0f);
+        ImGui::SetCursorPosX(24.0f);
+        ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
+                           "GENESIS  /  16-BIT");
+        ImGui::SetCursorPosX(24.0f);
+        ImGui::TextDisabled("ОБЛОЖКА НЕ ДОБАВЛЕНА");
+        ImGui::EndChild();
+
+        ImGui::Spacing();
         ImGui::TextWrapped("%s", entry->name);
         ImGui::Spacing();
         ImGui::TextDisabled("%s", entry->path);
         if (entry->size_bytes >= 1024ULL * 1024ULL) {
-            const unsigned long long whole_megabytes =
-                static_cast<unsigned long long>(
-                    entry->size_bytes / (1024ULL * 1024ULL));
-            const unsigned long long tenth_megabyte =
+            const unsigned long long mb =
+                static_cast<unsigned long long>(entry->size_bytes /
+                    (1024ULL * 1024ULL));
+            const unsigned long long tenth =
                 static_cast<unsigned long long>(
                     (entry->size_bytes % (1024ULL * 1024ULL)) * 10ULL /
                     (1024ULL * 1024ULL));
-            ImGui::TextDisabled("Размер: %llu.%llu МБ",
-                                whole_megabytes, tenth_megabyte);
+            ImGui::TextDisabled("РАЗМЕР  %llu.%llu МБ", mb, tenth);
         } else {
-            const unsigned long long kilobytes =
+            const unsigned long long kb =
                 static_cast<unsigned long long>(
                     (entry->size_bytes + 512ULL) / 1024ULL);
-            ImGui::TextDisabled("Размер: %llu КБ", kilobytes);
+            ImGui::TextDisabled("РАЗМЕР  %llu КБ", kb);
         }
-        ImGui::Dummy(ImVec2(0.0f, 48.0f));
-        if (ImGui::Button("ЗАПУСТИТЬ ИГРУ", ImVec2(-1.0f, 58.0f)))
+        ImGui::Spacing();
+        if (ImGui::Button("ЗАПУСТИТЬ ИГРУ  [A]", ImVec2(-1.0f, 58.0f)))
             (void)start_selected_rom();
-        if (ImGui::Button("ИЗБРАННОЕ [X]", ImVec2(-1.0f, 42.0f)))
+        if (ImGui::Button(
+                g_favorites[gx_launcher_model_current_index(&g_library)]
+                    ? "УБРАТЬ ИЗ ИЗБРАННОГО  [X]"
+                    : "ДОБАВИТЬ В ИЗБРАННОЕ  [X]",
+                ImVec2(-1.0f, 46.0f)))
             (void)gx_launcher_model_toggle_favorite(&g_library);
     } else {
-        ImGui::TextDisabled("Выберите игру в списке.");
+        ImGui::TextDisabled("Выберите игру в центральном списке.");
     }
+    ImGui::Separator();
+    ImGui::TextDisabled("A  ЗАПУСК   X  ИЗБРАННОЕ");
+    ImGui::TextDisabled("Y  СОРТИРОВКА   LB  НАСТРОЙКИ");
     ImGui::EndChild();
 }
 
