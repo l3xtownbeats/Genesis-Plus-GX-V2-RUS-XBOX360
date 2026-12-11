@@ -133,6 +133,9 @@ bool gx_libretro_host_set_video_aspect(gx_libretro_host *host,
                                        gx_video_aspect_mode aspect);
 bool gx_libretro_host_set_video_smoothing(gx_libretro_host *host,
                                           bool enabled);
+unsigned gx_libretro_host_get_stick_deadzone(const gx_libretro_host *host);
+bool gx_libretro_host_set_stick_deadzone(gx_libretro_host *host,
+                                         unsigned percent);
 
 #ifdef __cplusplus
 }
