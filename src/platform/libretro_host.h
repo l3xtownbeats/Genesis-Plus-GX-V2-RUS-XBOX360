@@ -112,6 +112,9 @@ gx_libretro_host_status gx_libretro_host_reset(gx_libretro_host *host);
 /* Poll both pads exactly once; a subsequent run_frame reuses this snapshot. */
 gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host);
 
+/* Release the cached input snapshot after the UI frame has consumed it. */
+void gx_libretro_host_end_frontend_frame(gx_libretro_host *host);
+
 /* Close Quick Menu from an on-screen Resume action; held inputs stay consumed. */
 bool gx_libretro_host_resume_game(gx_libretro_host *host);
 
