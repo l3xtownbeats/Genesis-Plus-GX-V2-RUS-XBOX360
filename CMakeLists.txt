@@ -36,7 +36,7 @@ if(GX_BUILD_HOST_TESTS)
         C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-        foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping gx_core_settings)
+        foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping gx_core_settings gx_config_store)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
     endif()
@@ -56,12 +56,22 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(controller_mapping_test tests/controller_mapping_test.c)
     target_link_libraries(controller_mapping_test PRIVATE gx_input_mapping)
 
+    add_library(gx_config_store STATIC src/settings/config_store.c)
+    target_include_directories(gx_config_store PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+    set_target_properties(gx_config_store PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+    add_executable(config_store_test tests/config_store_test.c)
+    target_link_libraries(config_store_test PRIVATE gx_config_store)
+
     add_executable(core_settings_model_test tests/core_settings_model_test.c)
     target_link_libraries(core_settings_model_test PRIVATE gx_core_settings)
 
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
-                       launcher_model_test controller_mapping_test core_settings_model_test)
+                       launcher_model_test controller_mapping_test core_settings_model_test
+                       config_store_test)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
     endif()
@@ -72,6 +82,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME launcher_model COMMAND launcher_model_test)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
+    add_test(NAME config_store COMMAND config_store_test)
 
     if(GX_GENESIS_SOURCE_DIR)
         set(GX_LIBRETRO_INCLUDE_DIR
