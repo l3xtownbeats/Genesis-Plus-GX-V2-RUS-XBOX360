@@ -301,17 +301,49 @@ static void test_system_actions_restore_defaults(void)
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_SYSTEM);
     assert(gx_settings_menu_item_count(&menu) == 3U);
 
+    /* Destructive reset first opens a confirmation dialog; state is unchanged. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_CONFIRMATION_REQUIRED);
+    assert(gx_settings_menu_confirmation_pending(&menu));
+    assert(strcmp(gx_settings_menu_confirmation_title(&menu),
+                  "Сбросить настройки изображения?") == 0);
+    assert(gx_settings_menu_confirmation_message(&menu) != NULL);
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
+    assert(host.video_settings.smoothing_enabled);
+
+    /* B cancels without changing values or setting the dirty flag. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_ACTION_CANCELLED);
+    assert(!gx_settings_menu_confirmation_pending(&menu));
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
+    assert(host.video_settings.smoothing_enabled);
+    assert(!gx_settings_menu_take_values_changed(&menu));
+
+    /* Confirm the video reset explicitly. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_CONFIRMATION_REQUIRED);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
            GX_SETTINGS_MENU_ACTION_COMPLETED);
+    assert(!gx_settings_menu_confirmation_pending(&menu));
     assert(host.video_settings.aspect == GX_VIDEO_ASPECT_4_3);
     assert(!host.video_settings.smoothing_enabled);
+    assert(gx_settings_menu_take_values_changed(&menu));
 
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
            GX_SETTINGS_MENU_SELECTION_CHANGED);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_CONFIRMATION_REQUIRED);
+    assert(gx_settings_menu_confirmation_pending(&menu));
+    assert(strcmp(gx_settings_menu_confirmation_title(&menu),
+                  "Сбросить параметры ядра?") == 0);
+    assert(host.options.states[1].selected_value == 1U);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
            GX_SETTINGS_MENU_ACTION_COMPLETED);
+    assert(!gx_settings_menu_confirmation_pending(&menu));
     assert(host.options.states[1].selected_value == 0U);
     assert(host.options.states[2].selected_value == 0U);
+    assert(gx_settings_menu_take_values_changed(&menu));
 }
 
 static void test_back_at_root_closes_menu_and_unavailable_host_disables_values(void)
