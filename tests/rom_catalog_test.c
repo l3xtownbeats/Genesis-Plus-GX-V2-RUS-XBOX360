@@ -103,6 +103,42 @@ static void test_recursive_catalog_and_sorting(void)
     assert(rmdir(root) == 0);
 }
 
+static void test_per_rom_sidecar_metadata(void)
+{
+    char root_template[] = "/tmp/gx-rom-meta-XXXXXX";
+    char *root = mkdtemp(root_template);
+    char rom[GX_ROM_PATH_MAX];
+    char meta[GX_ROM_PATH_MAX];
+    gx_rom_entry entries[4];
+    gx_rom_scan_result result;
+
+    assert(root != NULL);
+    join_path(rom, sizeof(rom), root, "Sonic.bin");
+    make_file(rom, "rom-data");
+    {
+        const int n = snprintf(meta, sizeof(meta), "%s.meta", rom);
+        assert(n > 0 && (size_t)n < sizeof(meta));
+    }
+    make_file(meta,
+        "year=1991\\n"
+        "description=Blue hedgehog adventure\\n"
+        "developer=Sonic Team\\n"
+        "publisher=SEGA\\n"
+        "genre=Platform\\n"
+        "unknown=ignored\\n");
+    assert(gx_rom_catalog_scan(root, core_extensions, entries, 4U, 0U, &result)
+           == GX_ROM_SCAN_OK);
+    assert(result.count == 1U);
+    assert(strcmp(entries[0].year, "1991") == 0);
+    assert(strcmp(entries[0].description, "Blue hedgehog adventure") == 0);
+    assert(strcmp(entries[0].developer, "Sonic Team") == 0);
+    assert(strcmp(entries[0].publisher, "SEGA") == 0);
+    assert(strcmp(entries[0].genre, "Platform") == 0);
+    assert(unlink(meta) == 0);
+    assert(unlink(rom) == 0);
+    assert(rmdir(root) == 0);
+}
+
 static void test_bad_arguments_and_missing_root(void)
 {
     gx_rom_entry entries[2];
@@ -125,6 +161,7 @@ static void test_bad_arguments_and_missing_root(void)
 int main(void)
 {
     test_recursive_catalog_and_sorting();
+    test_per_rom_sidecar_metadata();
     test_bad_arguments_and_missing_root();
     puts("PASS: ROM catalog scan tests");
     return 0;
