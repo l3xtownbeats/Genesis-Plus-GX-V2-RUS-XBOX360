@@ -83,6 +83,12 @@ jobs:
           python3 -m pip install --user cmake ninja
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Restore the pinned xSDK compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/xsdk-gcc
+          key: xsdk-gcc-${{ runner.os }}-gcc15.3-binutils2.47-newlib4.6-9e6de98
+
       - name: Download pinned Genesis Plus GX xSDK core
         uses: actions/download-artifact@v4
         with:
