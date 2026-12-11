@@ -45,7 +45,7 @@ jobs:
         env:
           XSDK_SOURCE_DIR: ${{ github.workspace }}/build/deps/xsdk
           GENESIS_SOURCE_DIR: ${{ github.workspace }}/build/deps/Genesis-Plus-GX
-          XSDK_PREFIX: ${{ github.home }}/xsdk-gcc
+          XSDK_PREFIX: /home/runner/xsdk-gcc
           XSDK_WORK: ${{ runner.temp }}/xsdk-gcc-work
           OUT_DIR: ${{ github.workspace }}/out/xsdk-genesis-core
         run: |
