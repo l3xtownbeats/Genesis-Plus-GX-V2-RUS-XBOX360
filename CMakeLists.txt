@@ -36,6 +36,17 @@ if(GX_BUILD_HOST_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
     set_target_properties(gx_config_store PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
+    # Compile the real XSDK input adapter against a test-only API shim. The shim
+    # mirrors the small input surface in xenosworks/xsdk/include/xsdk/kernel.h.
+    add_library(gx_xsdk_input_adapter STATIC src/platform/xsdk_input.c)
+    target_include_directories(gx_xsdk_input_adapter
+        PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+    target_link_libraries(gx_xsdk_input_adapter PUBLIC
+        gx_input_mapping gx_quick_menu_hotkey)
+    set_target_properties(gx_xsdk_input_adapter PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
     add_executable(quick_menu_hotkey_test tests/quick_menu_hotkey_test.c)
     target_link_libraries(quick_menu_hotkey_test PRIVATE gx_quick_menu_hotkey)
 
@@ -57,14 +68,19 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(config_store_test tests/config_store_test.c)
     target_link_libraries(config_store_test PRIVATE gx_config_store)
 
+    add_executable(xsdk_input_adapter_test tests/xsdk_input_adapter_test.c)
+    target_include_directories(xsdk_input_adapter_test PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+    target_link_libraries(xsdk_input_adapter_test PRIVATE gx_xsdk_input_adapter)
+
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping
-                       gx_core_settings gx_config_store)
+                       gx_core_settings gx_config_store gx_xsdk_input_adapter)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
                        launcher_model_test controller_mapping_test core_settings_model_test
-                       config_store_test)
+                       config_store_test xsdk_input_adapter_test)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
     endif()
@@ -76,6 +92,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
     add_test(NAME config_store COMMAND config_store_test)
+    add_test(NAME xsdk_dual_controller_input_adapter COMMAND xsdk_input_adapter_test)
 
     if(GX_GENESIS_SOURCE_DIR)
         set(GX_LIBRETRO_INCLUDE_DIR
