@@ -72,6 +72,8 @@ typedef struct gx_libretro_host {
     gx_libretro_core_options_adapter options;
     gx_xsdk_input input;
     gx_video_settings video_settings;
+    unsigned ui_theme;
+    unsigned ui_scale;
 
     struct retro_system_info system_info;
     struct retro_system_av_info av_info;
