@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="520" viewBox="0 0 1600 520">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07111f"/><stop offset=".52" stop-color="#102c48"/><stop offset="1" stop-color="#21104a"/></linearGradient>
+ <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#20e3b2"/><stop offset=".5" stop-color="#44a7ff"/><stop offset="1" stop-color="#b66cff"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#8bdcff" stroke-opacity=".09"/></pattern>
+</defs>
+<rect width="1600" height="520" rx="34" fill="url(#bg)"/><rect width="1600" height="520" rx="34" fill="url(#grid)"/>
+<circle cx="1300" cy="250" r="245" fill="#6d44d8" opacity=".12"/><circle cx="1300" cy="250" r="180" fill="none" stroke="url(#neon)" stroke-width="2" opacity=".65"/>
+<path d="M0 420 C330 330 520 520 850 410 S1280 320 1600 410" fill="none" stroke="url(#neon)" stroke-width="3" opacity=".7"/>
+<g transform="translate(1130 120)" filter="url(#glow)">
+ <rect x="0" y="58" width="330" height="170" rx="82" fill="#101b33" stroke="url(#neon)" stroke-width="5"/>
+ <path d="M62 112h78m-39-39v78" stroke="#eaf7ff" stroke-width="13" stroke-linecap="round"/>
+ <circle cx="245" cy="105" r="17" fill="#ff5c9a"/><circle cx="285" cy="145" r="17" fill="#43e5bd"/><circle cx="205" cy="145" r="17" fill="#4da8ff"/>
+ <path d="M170 58v-22m-10 11h20" stroke="#9eb7d5" stroke-width="5" stroke-linecap="round"/>
+</g>
+<g fill="#eaf4ff" font-family="Arial,Helvetica,sans-serif">
+ <text x="100" y="135" font-size="27" letter-spacing="8" fill="#75e8d0">XBOX 360 • FREEBOOT / RGH</text>
+ <text x="94" y="245" font-size="88" font-weight="800" letter-spacing="-2">GENESIS PLUS GX</text>
+ <text x="100" y="315" font-size="42" font-weight="700" fill="#a9c9f4">V2 RUSSIAN EDITION</text>
+ <text x="102" y="390" font-size="24" letter-spacing="3" fill="#c6d6ea">16-BIT CONSOLE EMULATION • SEGA GENESIS / MEGA DRIVE</text>
+</g>
+<rect x="100" y="435" width="330" height="5" rx="3" fill="url(#neon)"/>
+</svg>
