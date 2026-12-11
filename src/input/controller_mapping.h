@@ -69,6 +69,10 @@ enum {
 void gx_controller_map_to_libretro(const gx_xbox_pad_sample *sample,
                                    gx_libretro_pad_state *output);
 
+/* Apply a rescaled radial-per-axis deadzone to both sticks (0..50 percent). */
+void gx_controller_apply_deadzone(gx_libretro_pad_state *state,
+                                  unsigned deadzone_percent);
+
 /* Read a named libretro joypad button from a cached mapped snapshot. */
 bool gx_controller_libretro_button(const gx_libretro_pad_state *state,
                                    unsigned libretro_button_id);
