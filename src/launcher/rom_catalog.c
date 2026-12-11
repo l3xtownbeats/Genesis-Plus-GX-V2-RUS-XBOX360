@@ -93,6 +93,67 @@ static bool gx_path_seen(const struct gx_rom_scan_context *context,
     return false;
 }
 
+static void gx_copy_metadata_value(char *destination, size_t capacity,
+                                    const char *value)
+{
+    size_t length;
+    if (destination == NULL || capacity == 0U || value == NULL)
+        return;
+    while (*value == ' ' || *value == '\\t')
+        ++value;
+    length = strlen(value);
+    while (length > 0U &&
+           (value[length - 1U] == '\\r' || value[length - 1U] == '\\n' ||
+            value[length - 1U] == ' ' || value[length - 1U] == '\\t'))
+        --length;
+    if (length >= capacity)
+        length = capacity - 1U;
+    memcpy(destination, value, length);
+    destination[length] = '\\0';
+}
+
+static void gx_load_sidecar_metadata(gx_rom_entry *entry)
+{
+    char sidecar[GX_ROM_PATH_MAX + 8U];
+    char line[768];
+    FILE *file;
+    size_t path_length;
+    unsigned lines = 0U;
+
+    if (entry == NULL)
+        return;
+    path_length = strlen(entry->path);
+    if (path_length + sizeof(".meta") > sizeof(sidecar))
+        return;
+    memcpy(sidecar, entry->path, path_length);
+    memcpy(sidecar + path_length, ".meta", sizeof(".meta"));
+    file = fopen(sidecar, "rb");
+    if (file == NULL)
+        return;
+
+    while (lines++ < 32U && fgets(line, sizeof(line), file) != NULL) {
+        char *separator = strchr(line, '=');
+        char *key;
+        if (separator == NULL)
+            continue;
+        *separator++ = '\\0';
+        key = line;
+        while (*key == ' ' || *key == '\\t')
+            ++key;
+        if (strcmp(key, "description") == 0)
+            gx_copy_metadata_value(entry->description, sizeof(entry->description), separator);
+        else if (strcmp(key, "year") == 0)
+            gx_copy_metadata_value(entry->year, sizeof(entry->year), separator);
+        else if (strcmp(key, "developer") == 0)
+            gx_copy_metadata_value(entry->developer, sizeof(entry->developer), separator);
+        else if (strcmp(key, "publisher") == 0)
+            gx_copy_metadata_value(entry->publisher, sizeof(entry->publisher), separator);
+        else if (strcmp(key, "genre") == 0)
+            gx_copy_metadata_value(entry->genre, sizeof(entry->genre), separator);
+    }
+    (void)fclose(file);
+}
+
 static void gx_scan_directory(struct gx_rom_scan_context *context,
                               const char *path,
                               unsigned depth,
@@ -185,6 +246,7 @@ static void gx_scan_directory(struct gx_rom_scan_context *context,
             memcpy(entry->name, name, name_length + 1U);
             memcpy(entry->path, child_path, path_length + 1U);
             entry->size_bytes = status.st_size < 0 ? 0U : (uint64_t)status.st_size;
+            gx_load_sidecar_metadata(entry);
             ++context->result->count;
         }
     }
