@@ -1,5 +1,7 @@
 #include "libretro_host.h"
 
+#include "rom_extension_filter.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +23,16 @@ static void gx_libretro_host_log(enum retro_log_level level,
                                  const char *format, ...);
 
 static gx_libretro_host *gx_active_host;
+
+static void gx_libretro_host_notify_av_info(gx_libretro_host *host)
+{
+    if (host == NULL || !host->av_info_notification_pending)
+        return;
+
+    host->av_info_notification_pending = false;
+    if (host->io.av_info_changed != NULL)
+        host->io.av_info_changed(host->io.context, &host->av_info);
+}
 
 static bool gx_core_api_valid(const gx_libretro_core_api *core)
 {
@@ -45,7 +57,8 @@ gx_libretro_host_status gx_libretro_host_init(
     const gx_libretro_core_api *core,
     const gx_libretro_host_io *io)
 {
-    if (host == NULL || !gx_core_api_valid(core) || io == NULL)
+    if (host == NULL || !gx_core_api_valid(core) || io == NULL ||
+        io->video_frame == NULL || io->audio_frames == NULL)
         return GX_LIBRETRO_HOST_INVALID_ARGUMENT;
 
     if (gx_active_host != NULL && gx_active_host->initialized)
@@ -54,6 +67,12 @@ gx_libretro_host_status gx_libretro_host_init(
     memset(host, 0, sizeof(*host));
     host->core = *core;
     host->io = *io;
+    if (host->io.supported_pixel_formats == 0U) {
+        /* Conservative Xenos baseline; XRGB8888 must be explicitly opted in. */
+        host->io.supported_pixel_formats =
+            GX_LIBRETRO_PIXEL_FORMAT_BIT(RETRO_PIXEL_FORMAT_0RGB1555) |
+            GX_LIBRETRO_PIXEL_FORMAT_BIT(RETRO_PIXEL_FORMAT_RGB565);
+    }
     host->pixel_format = RETRO_PIXEL_FORMAT_0RGB1555;
     gx_xsdk_input_init(&host->input);
     gx_video_settings_init(&host->video_settings);
@@ -81,6 +100,8 @@ gx_libretro_host_status gx_libretro_host_init(
     }
 
     host->initialized = true;
+    host->av_info_notification_pending = true;
+    gx_libretro_host_notify_av_info(host);
     return GX_LIBRETRO_HOST_OK;
 }
 
@@ -95,6 +116,9 @@ gx_libretro_host_status gx_libretro_host_load_game(
         return GX_LIBRETRO_HOST_ALREADY_LOADED;
     if (full_rom_path == NULL || full_rom_path[0] == '\0')
         return GX_LIBRETRO_HOST_INVALID_ARGUMENT;
+    if (!gx_rom_extension_is_supported(
+            full_rom_path, host->system_info.valid_extensions))
+        return GX_LIBRETRO_HOST_UNSUPPORTED_CONTENT;
 
     memset(&game, 0, sizeof(game));
     game.path = full_rom_path;
@@ -111,6 +135,8 @@ gx_libretro_host_status gx_libretro_host_load_game(
 
     host->game_loaded = true;
     host->core.get_system_av_info(&host->av_info);
+    host->av_info_notification_pending = true;
+    gx_libretro_host_notify_av_info(host);
     return GX_LIBRETRO_HOST_OK;
 }
 
@@ -148,6 +174,7 @@ gx_libretro_host_status gx_libretro_host_reset(gx_libretro_host *host)
         return GX_LIBRETRO_HOST_CORE_FAILURE;
 
     host->core.reset();
+    gx_libretro_host_notify_av_info(host);
     return GX_LIBRETRO_HOST_OK;
 }
 
@@ -182,6 +209,8 @@ gx_libretro_host_status gx_libretro_host_run_frame(
     host->frame_active = false;
     host->frame_input_sampled = false;
 
+    /* Geometry changes are applied after retro_run(), never inside its callback. */
+    gx_libretro_host_notify_av_info(host);
     return GX_LIBRETRO_HOST_OK;
 }
 
@@ -307,16 +336,22 @@ static bool gx_libretro_host_environment(unsigned command, void *data)
     case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
         const enum retro_pixel_format format =
             *(const enum retro_pixel_format *)data;
+
         if (format != RETRO_PIXEL_FORMAT_0RGB1555 &&
             format != RETRO_PIXEL_FORMAT_RGB565 &&
             format != RETRO_PIXEL_FORMAT_XRGB8888)
             return false;
+        if ((host->io.supported_pixel_formats &
+             GX_LIBRETRO_PIXEL_FORMAT_BIT(format)) == 0U)
+            return false;
+
         host->pixel_format = format;
         return true;
     }
 
     case RETRO_ENVIRONMENT_GET_CAN_DUPE:
-        *(bool *)data = host->io.video_frame != NULL;
+        *(bool *)data = host->io.can_duplicate_video_frame &&
+                        host->io.video_frame != NULL;
         return true;
 
     case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS:
@@ -342,14 +377,12 @@ static bool gx_libretro_host_environment(unsigned command, void *data)
 
     case RETRO_ENVIRONMENT_SET_GEOMETRY:
         host->av_info.geometry = *(const struct retro_game_geometry *)data;
-        if (host->io.av_info_changed != NULL)
-            host->io.av_info_changed(host->io.context, &host->av_info);
+        host->av_info_notification_pending = true;
         return true;
 
     case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
         host->av_info = *(const struct retro_system_av_info *)data;
-        if (host->io.av_info_changed != NULL)
-            host->io.av_info_changed(host->io.context, &host->av_info);
+        host->av_info_notification_pending = true;
         return true;
 
     case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
@@ -371,6 +404,8 @@ static void gx_libretro_host_video_refresh(const void *data,
 
     if (host == NULL || host->io.video_frame == NULL)
         return;
+    if (data == NULL && !host->io.can_duplicate_video_frame)
+        return;
 
     host->io.video_frame(host->io.context, data, width, height, pitch,
                          host->pixel_format);
@@ -382,7 +417,8 @@ static void gx_libretro_host_audio_sample(int16_t left, int16_t right)
     gx_libretro_host *host = gx_active_host;
 
     if (host != NULL && host->io.audio_frames != NULL)
-        (void)host->io.audio_frames(host->io.context, samples, 1U);
+        (void)host->io.audio_frames(host->io.context, samples, 1U,
+                                   host->av_info.timing.sample_rate);
 }
 
 static size_t gx_libretro_host_audio_batch(const int16_t *samples,
@@ -391,8 +427,9 @@ static size_t gx_libretro_host_audio_batch(const int16_t *samples,
     gx_libretro_host *host = gx_active_host;
 
     if (host == NULL || host->io.audio_frames == NULL)
-        return frames;
-    return host->io.audio_frames(host->io.context, samples, frames);
+        return 0U;
+    return host->io.audio_frames(host->io.context, samples, frames,
+                                 host->av_info.timing.sample_rate);
 }
 
 static void gx_libretro_host_input_poll(void)
