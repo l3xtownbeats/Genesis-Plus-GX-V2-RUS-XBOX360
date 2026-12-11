@@ -134,6 +134,8 @@ gx_libretro_host_status gx_libretro_host_load_game(
         return GX_LIBRETRO_HOST_CORE_FAILURE;
 
     host->game_loaded = true;
+    host->frame_input_sampled = false;
+    host->frame_quick_menu_event = GX_QUICK_MENU_EVENT_NONE;
     host->core.get_system_av_info(&host->av_info);
     host->av_info_notification_pending = true;
     gx_libretro_host_notify_av_info(host);
@@ -211,13 +213,18 @@ static void gx_libretro_host_update_release_gates(gx_libretro_host *host)
 
 gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host)
 {
-    if (host == NULL || !host->initialized || !host->game_loaded)
+    if (host == NULL || !host->initialized)
         return GX_QUICK_MENU_EVENT_NONE;
 
     if (host->frame_input_sampled)
         return host->frame_quick_menu_event;
 
-    host->frame_quick_menu_event = gx_xsdk_input_poll(&host->input);
+    if (host->game_loaded)
+        host->frame_quick_menu_event = gx_xsdk_input_poll(&host->input);
+    else {
+        gx_xsdk_input_poll_frontend(&host->input);
+        host->frame_quick_menu_event = GX_QUICK_MENU_EVENT_NONE;
+    }
     gx_libretro_host_update_release_gates(host);
     host->frame_input_sampled = true;
     return host->frame_quick_menu_event;
