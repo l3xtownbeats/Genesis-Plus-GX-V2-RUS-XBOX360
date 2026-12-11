@@ -36,6 +36,8 @@ gx_quick_menu_event gx_quick_menu_hotkey_update(
     bool player1_r3_down);
 
 /* True while the overlay is open. */
+/* Close from an on-screen Resume action; still wait for L3/R3 release. */
+void gx_quick_menu_hotkey_close(gx_quick_menu_hotkey *state);
 bool gx_quick_menu_is_open(const gx_quick_menu_hotkey *state);
 
 /*
