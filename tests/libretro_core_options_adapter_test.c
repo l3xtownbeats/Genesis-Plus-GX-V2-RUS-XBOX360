@@ -154,6 +154,44 @@ static void test_updates_reset_and_validation(void)
         &adapter, "genesis_plus_gx_overscan"), "disabled") == 0);
 }
 
+static void test_override_round_trip_and_old_keys(void)
+{
+    gx_libretro_core_options_adapter saved;
+    gx_libretro_core_options_adapter loaded;
+    gx_core_setting_override overrides[8];
+    const gx_core_setting_override old_config[] = {
+        { "genesis_plus_gx_region_detect", "ntsc-u" },
+        { "genesis_plus_gx_removed_option", "true" },
+        { "genesis_plus_gx_sound_output", "invalid-mode" }
+    };
+    gx_core_settings_import_report report;
+    bool truncated = false;
+    size_t count;
+
+    assert(gx_libretro_core_options_bind(&saved, &us_options));
+    assert(gx_libretro_core_options_set_value(
+        &saved, "genesis_plus_gx_region_detect", "ntsc-u") == GX_CORE_SETTINGS_OK);
+    assert(gx_libretro_core_options_set_value(
+        &saved, "genesis_plus_gx_sound_output", "mono") == GX_CORE_SETTINGS_OK);
+
+    count = gx_libretro_core_options_export_overrides(
+        &saved, overrides, 8U, &truncated);
+    assert(count == 2U);
+    assert(!truncated);
+    assert(strcmp(overrides[0].key, "genesis_plus_gx_region_detect") == 0);
+    assert(strcmp(overrides[0].value, "ntsc-u") == 0);
+
+    assert(gx_libretro_core_options_bind(&loaded, &us_options));
+    assert(gx_libretro_core_options_import_overrides(
+        &loaded, old_config, 3U, &report) == GX_CORE_SETTINGS_OK);
+    assert(report.applied == 1U);
+    assert(report.unknown_keys == 1U);
+    assert(report.invalid_values == 1U);
+    assert(strcmp(gx_libretro_core_options_get_variable(
+        &loaded, "genesis_plus_gx_region_detect"), "ntsc-u") == 0);
+    assert(gx_libretro_core_options_take_update(&loaded));
+}
+
 static void test_invalid_tables(void)
 {
     gx_libretro_core_options_adapter adapter;
@@ -171,6 +209,7 @@ int main(void)
 {
     test_intl_partial_definition_fallback();
     test_updates_reset_and_validation();
+    test_override_round_trip_and_old_keys();
     test_invalid_tables();
     puts("PASS: libretro Core Options V2 adapter tests");
     return 0;
