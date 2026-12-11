@@ -1,0 +1,31 @@
+name: Temporary archive inspection
+on:
+  push:
+    branches:
+      - feature/graphics-quick-menu-spec
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RAR extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+      - name: List and extract emulator archive
+        run: |
+          mkdir -p inspect extracted
+          7z l "Genesis Plus GX V2 RUS XBOX360.rar" | tee inspect/archive-list.txt
+          7z x "Genesis Plus GX V2 RUS XBOX360.rar" -oextracted -y
+          find extracted -type f -printf '%p\t%s bytes\n' | sort | tee inspect/extracted-files.txt
+          du -sh extracted | tee inspect/extracted-size.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-archive-inspection
+          path: |
+            inspect/
+            extracted/
+          if-no-files-found: error
+          retention-days: 1
