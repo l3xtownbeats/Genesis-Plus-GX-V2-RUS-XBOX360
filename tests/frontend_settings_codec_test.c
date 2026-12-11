@@ -66,6 +66,8 @@ static void test_collect_encode_decode_apply_round_trip(void)
         &source_host, GX_VIDEO_ASPECT_16_9));
     assert(gx_libretro_host_set_video_smoothing(&source_host, true));
     assert(gx_libretro_host_set_stick_deadzone(&source_host, 25U));
+    source_host.ui_theme = 2U;
+    source_host.ui_scale = 1U;
     assert(gx_libretro_host_set_option(
         &source_host, "genesis_plus_gx_region_detect", "pal") ==
         GX_CORE_SETTINGS_OK);
@@ -80,9 +82,9 @@ static void test_collect_encode_decode_apply_round_trip(void)
     assert(strcmp(pairs[1].value, "1") == 0);
     assert(strcmp(pairs[2].value, "25") == 0);
     assert(strcmp(pairs[3].key, "ui.theme") == 0);
-    assert(strcmp(pairs[3].value, "0") == 0);
+    assert(strcmp(pairs[3].value, "2") == 0);
     assert(strcmp(pairs[4].key, "ui.scale") == 0);
-    assert(strcmp(pairs[4].value, "0") == 0);
+    assert(strcmp(pairs[4].value, "1") == 0);
     assert(strcmp(pairs[5].key, "core.genesis_plus_gx_region_detect") == 0);
     assert(strcmp(pairs[5].value, "pal") == 0);
 
@@ -99,8 +101,8 @@ static void test_collect_encode_decode_apply_round_trip(void)
     assert(target_host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
     assert(target_host.video_settings.smoothing_enabled);
     assert(gx_libretro_host_get_stick_deadzone(&target_host) == 25U);
-    assert(target_host.ui_theme == 0U);
-    assert(target_host.ui_scale == 0U);
+    assert(target_host.ui_theme == 2U);
+    assert(target_host.ui_scale == 1U);
     assert(strcmp(gx_libretro_host_get_option(
         &target_host, "genesis_plus_gx_region_detect"), "pal") == 0);
     assert(report.core_overrides == 1U);
