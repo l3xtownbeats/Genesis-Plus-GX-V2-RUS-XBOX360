@@ -291,7 +291,16 @@ R3 — нажать правый аналоговый стик внутрь до
 - `src/graphics/shader_quality_policy.c`
 - `tests/shader_quality_policy_test.c`
 
-В меню допускается ровно один ID `pixel_perfect`; неизвестные ID и shader paths отклоняются. CI проверяет запрет на low-quality/unsupported presets, traversal paths и любые пути кроме точного `media/shaders/stock.cg`.
+В меню допускается ровно один shader ID `pixel_perfect`; неизвестные ID и shader paths отклоняются. CI проверяет запрет на low-quality/unsupported presets, traversal paths и любые пути кроме точного `media/shaders/stock.cg`.
+
+Отдельно добавлены игровые параметры изображения:
+- `src/graphics/video_settings.h/.c` — выбор **4:3 / 16:9**, фильтрация **Point/Nearest** или **Linear/Bilinear**, расчёт центрированного viewport.
+- `src/platform/libretro_host.h/.c` — настройки хранятся в host state и доступны для управления из внутриигрового меню.
+- `tests/video_settings_test.c` и host bridge tests — проверка геометрии и смены фильтра без перезапуска core.
+
+**4:3** — классическая пропорция Genesis. **16:9** — заполнение широкой области; обычный 4:3 кадр при этом растягивается по горизонтали, если core не выдаёт настоящее widescreen-изображение. **Сглаживание ВЫКЛ** использует Point/Nearest для резких пикселей; **Сглаживание ВКЛ** использует Linear/Bilinear, уменьшает видимую пикселизацию, но немного смягчает детали.
+
+Это native sampler setting, не дополнительный тяжёлый shader preset. UI шрифты должны рисоваться отдельно после кадра игры.
 
 **Ограничение:** в текущем Git-дереве нет `media/shaders` и исходников `.cg/.cgp`. Поэтому выполнена очистка allowlist/доступного выбора, но физическое удаление файлов из старого RAR/релизного архива не заявляется. Для очистки самого пакета нужен доступ к исходному архиву. `stock.cg` также должен пройти target-компиляцию XDK/D3DX и проверку на консоли; при отсутствии или ошибке использовать прямой nearest-sampled renderer path.
 
