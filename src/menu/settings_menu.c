@@ -66,6 +66,9 @@ static const gx_static_menu_item gx_control_items[] = {
       GX_SETTINGS_PAGE_ROOT },
     { GX_SETTINGS_ITEM_LABEL, "controls.p2", "Player 2",
       "Xbox controller slot 1 is mapped to libretro player port 2.",
+      GX_SETTINGS_PAGE_ROOT },
+    { GX_SETTINGS_ITEM_SLIDER, "controls.deadzone", "Stick Deadzone",
+      "Ignore small accidental stick movements. The same deadzone is applied independently to both controllers.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
@@ -331,6 +334,18 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             return true;
         }
 
+        if (strcmp(source->id, "controls.deadzone") == 0) {
+            item->minimum = 0;
+            item->maximum = 50;
+            item->step = 5;
+            item->suffix = "%";
+            item->value = gx_host_ready(menu)
+                ? (int)gx_libretro_host_get_stick_deadzone(menu->host)
+                : 0;
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
         if (strcmp(source->id, "system.video_defaults") == 0) {
             item->enabled = gx_host_ready(menu);
             return true;
@@ -492,13 +507,16 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
         }
     }
 
-    if (item.kind == GX_SETTINGS_ITEM_SLIDER) {
+    if (item.kind == GX_SETTINGS_ITEM_SLIDER &&
+        strcmp(item.id, "controls.deadzone") == 0) {
         int value = item.value + direction * item.step;
         if (value < item.minimum) value = item.minimum;
         if (value > item.maximum) value = item.maximum;
-        if (value != item.value) {
-            /* Sliders are descriptor-driven and can be bound by future backends. */
-            return GX_SETTINGS_MENU_NO_CHANGE;
+        if (value != item.value &&
+            gx_libretro_host_set_stick_deadzone(menu->host,
+                                                 (unsigned)value)) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_VALUE_CHANGED;
         }
     }
 
