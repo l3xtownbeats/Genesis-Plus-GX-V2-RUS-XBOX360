@@ -50,7 +50,7 @@ private:
     int16_t previous_left_;
     int16_t previous_right_;
     bool have_previous_;
-    volatile bool running_;
+    volatile uint32_t running_;
     bool audio_open_;
     bool initialized_;
 };
