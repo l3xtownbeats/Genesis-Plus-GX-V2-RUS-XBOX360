@@ -96,6 +96,7 @@ target_include_directories(genesis_plus_gx_xbox360 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../input"
     "${CMAKE_CURRENT_SOURCE_DIR}/../launcher"
     "${CMAKE_CURRENT_SOURCE_DIR}/../settings"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../menu"
     "${CMAKE_CURRENT_SOURCE_DIR}/../platform"
     "${CMAKE_CURRENT_SOURCE_DIR}/../graphics"
     "${GENESIS_SOURCE_DIR}/libretro/libretro-common/include"
