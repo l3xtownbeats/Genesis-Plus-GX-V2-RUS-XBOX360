@@ -363,9 +363,16 @@ R3 — нажать правый аналоговый стик внутрь до
 
 Основной кандидат на ядро: официальный Eke-Eke Genesis Plus GX. Зафиксированная для исследования ревизия: 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0.
 
-В Makefile.libretro существует Xenon target, формирующий статическую библиотеку genesis_plus_gx_libretro_xenon360.a с использованием xenon-gcc/xenon-ar и PowerPC/Xenon определений.
+В закреплённой ревизии Genesis Plus GX `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0` в Makefile.libretro подтверждены **две разные Xbox 360 цели**:
 
-Важно: этот target создаёт статическую библиотеку, не XEX. Он использует toolchain линии Xenon/libxenon. Нельзя предполагать, что собранная им библиотека ABI/runtime/stdlib совместима с xSDK XEX. Сначала подтвердить единый toolchain, ABI, системные библиотеки и линковку на минимальном тесте.
+1. `platform=xenon`: `xenon-gcc` / `xenon-ar`, `__LIBXENON__`, big-endian, результат `genesis_plus_gx_libretro_xenon360.a`.
+2. `platform=xbox360_msvc2010`: `$(XEDK)/bin/win32/cl.exe` / `lib.exe`, XEDK include/lib, `_XBOX` + `_XBOX360`, результат `genesis_plus_gx_libretro_xdk360.lib`.
+
+Обе цели выпускают статические библиотеки, не XEX. Первая относится к toolchain Xenon/libxenon; вторая — к legacy MSVC 2010/XEDK. Ранее описанная Xenon цель — не единственная существующая Xbox 360 цель; это уточнение подтверждено чтением Makefile именно закреплённой ревизии.
+
+**Современный xSDK — третья, отдельная ABI-среда.** В ревизии `xenosworks/xsdk` `9e6de98f6b5d737bce0fecd2864edae94bdd2637` используется GCC 15.3.0 / binutils 2.47 / newlib 4.6.0 с target `powerpc-xsdk-elf`, calling convention `-mcall-xsdk` и ELF marker `EF_PPC_XSDK`. Линкер намеренно отвергает объектные файлы с другой calling convention. Поэтому нельзя автоматически связывать с xSDK ни xenon/libxenon `.a`, ни MSVC/XEDK `.lib`.
+
+**Рабочее направление:** отдельный build target/CMake subproject Genesis Plus GX под точный xSDK compiler/toolchain; все core и host object-файлы собирать в одной ABI-среде. Подробная таблица ревизий, фактов и этапов: [XSDK_CORE_BRIDGE_TOOLCHAIN_RU.md](XSDK_CORE_BRIDGE_TOOLCHAIN_RU.md).
 
 ### 8.2 xSDK
 
@@ -443,6 +450,7 @@ R3 — нажать правый аналоговый стик внутрь до
 3. **SELECT как внутриигровой hotkey** — запрещён по умолчанию, поскольку SELECT используется как Genesis Mode.
 4. **Замена штатного XEX непроверенным бинарником** — запрещена.
 5. **Подмена XUIB сценой от чужой версии RetroArch** — запрещена без проверки совместимости IDs/callbacks/классов.
+6. **Линковка Xenon/libxenon `.a` или XEDK/MSVC 2010 `.lib` с xSDK GCC 15 objects** — запрещена без подтверждённого ABI bridge. Совпадение аппаратной платформы Xbox 360 не означает совпадения calling convention/runtime.
 6. **Полная замена ядра или ROM loader ради одного меню** — не делать без доказанной необходимости.
 7. **Выдача shader-пакета за подготовленный**, пока фактический архив не создан и не проверен.
 8. **Заявление, что новый XEX готов**, пока нет реальной сборки и тестов.
@@ -461,10 +469,12 @@ R3 — нажать правый аналоговый стик внутрь до
 
 ### Этап 2. Восстановление исходников и toolchain
 - Найти точную исходную ревизию Xbox 360 RetroArch/Genesis Plus GX либо зафиксировать переход к совместимой новой host-архитектуре.
-- Установить единый поддерживаемый Xbox 360 toolchain.
-- Проверить ABI/runtime/stdlib между Genesis core и xSDK.
-- Собрать минимальную нативную программу/XEX и проверить запуск на целевой среде.
-- Не смешивать xenon-gcc и xSDK compiler без доказанной совместимости.
+- Зафиксировать точные ревизии Genesis Plus GX и xSDK; сравнить обе Xbox 360 цели Genesis core (Xenon/libxenon и XEDK/MSVC 2010) с текущим xSDK.
+- Воспроизводимо собрать xSDK toolchain (GCC 15.3.0 / binutils 2.47 / newlib 4.6.0, `powerpc-xsdk-elf`) по официальному Getting Started.
+- Подтвердить минимальный xSDK CMake/XEX путь (`xsdk.cmake`, `libxsdk.a`, `xsdk_add_xex`).
+- Подготовить отдельный Genesis Plus GX build target под этот же xSDK toolchain, не используя готовые объекты от других компиляторов.
+- Проверить compile/link, libc/runtime, endian и unresolved symbols; сохранить linker map и отчёты.
+- Не смешивать `xenon-gcc`, XEDK/MSVC 2010 и xSDK GCC objects без отдельного ABI bridge и доказанного теста.
 
 ### Этап 3. Минимальный working XEX с Genesis core
 - Слинковать официальный Genesis Plus GX static core с выбранным host.
@@ -567,9 +577,9 @@ Xenia smoke test и статический анализ — предварите
 
 На момент последней проверки работа находится на стадии спецификации, аудита и выбора технической архитектуры. Draft PR #2 содержит документационные и конфигурационные материалы; в нём нет полноценного нативного C/C++ host/core build tree и нет подтверждённого нового XEX с обновлённым интерфейсом.
 
-**Главный блокер перехода от дизайна к работающему продукту — восстановить/выбрать точное совместимое исходное дерево и Xbox 360 toolchain, после чего собрать минимальный Genesis Plus GX XEX.** Затем можно внедрять UI и hotkey в реальный host/input code.
+**Следующий блокер — воспроизводимая сборка Genesis Plus GX core именно под xSDK ABI и получение минимального XEX.** Исходная ревизия core закреплена; xSDK toolchain и способ упаковки XEX исследованы. Теперь нужен отдельный CMake/build target, который компилирует исходники core тем же `powerpc-xsdk-elf-gcc`, что и host, затем проходит link/runtime проверки.
 
-Наличие Xenon target в Makefile ядра — полезная отправная точка, но не завершённая сборка. Сначала закрыть совместимость компилятора/ABI/runtime, затем интеграцию host и core.
+Важно различать три найденные среды: Xenon/libxenon GCC, legacy XEDK/MSVC 2010 и текущий xSDK GCC 15.3. Наличие Xbox 360 targets в upstream Makefile не доказывает, что их готовые библиотеки совместимы с xSDK. Не переходить к интеграции UI/core, пока минимальная сборка под единый ABI не подтверждена.
 
 ### Последнее утверждённое решение по быстрому меню
 
