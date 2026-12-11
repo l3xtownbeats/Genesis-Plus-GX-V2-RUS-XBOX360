@@ -60,10 +60,10 @@ printf '== Compile Genesis Plus GX sources using the same xSDK compiler/ABI\n'
 rm -f "$CORE_ARCHIVE"
 make -C "$GENESIS_SOURCE_DIR" -f Makefile.libretro -j"$JOBS" \
     platform=xenon \
-    CC="$TARGET_CC" \
+    CC="$TARGET_CC -mcpu=cell -fno-pic" \
     AR="$TARGET_AR" \
     TARGET="$CORE_ARCHIVE" \
-    PLATFORM_DEFINES="-DALT_RENDERER" \
+    PLATFORM_DEFINES="-DALT_RENDERER -DALIGN_LONG" \
     ENDIANNESS_DEFINES="-DBYTE_ORDER=BIG_ENDIAN -DBIG_ENDIAN=4321 -DLITTLE_ENDIAN=1234 -DCPU_IS_BIG_ENDIAN=1 -DWORDS_BIGENDIAN=1" \
     HAVE_CHD=0 \
     HAVE_SYS_PARAM=0 \
@@ -90,7 +90,7 @@ fi
     printf 'build_mode=static_core_only_not_xex\n'
     printf 'platform_selector=xenon (used for upstream source list/static archive rule only)\n'
     printf 'compiler_override=%s\n' "$TARGET_CC"
-    printf 'defines=ALT_RENDERER;big-endian;RGB565;CHD-disabled;SYS_PARAM-fallback\n'
+    printf 'defines=ALT_RENDERER;ALIGN_LONG;big-endian;RGB565;CHD-disabled;SYS_PARAM-fallback\n'
     printf 'abi=powerpc-xsdk-elf / xSDK calling convention\n'
 } > "$OUT_DIR/build_manifest.txt"
 
