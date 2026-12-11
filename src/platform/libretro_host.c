@@ -643,3 +643,12 @@ gx_core_settings_status gx_libretro_host_import_option_overrides(
     return gx_libretro_core_options_import_overrides(
         &host->options, overrides, override_count, report);
 }
+
+void gx_libretro_host_end_frontend_frame(gx_libretro_host *host)
+{
+    if (host == NULL)
+        return;
+
+    host->frame_input_sampled = false;
+    host->frame_quick_menu_event = GX_QUICK_MENU_EVENT_NONE;
+}
