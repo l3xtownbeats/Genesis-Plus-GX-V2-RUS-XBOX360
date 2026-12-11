@@ -196,7 +196,30 @@ static void test_core_options_are_inserted_into_matching_categories(void)
     g_change_calls = 0U;
     init_menu(&menu, &host);
 
+    /* Core category "video" belongs to Graphics, not the 4:3/16:9 Display page. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_GRAPHICS);
+    assert(gx_settings_menu_item_count(&menu) == 3U);
+    assert(gx_settings_menu_get_item(&menu, 2U, &item));
+    assert(item.from_core);
+    assert(strcmp(item.id, "fake_video_aspect") == 0);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_selected_index(&menu) == 2U);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.options.states[0].selected_value == 1U);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_LEFT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.options.states[0].selected_value == 0U);
+
     /* Open Audio page: one static helper row plus the core's audio choices. */
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    init_menu(&menu, &host);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
            GX_SETTINGS_MENU_SELECTION_CHANGED);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
