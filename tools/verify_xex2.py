@@ -56,7 +56,7 @@ def verify(path: Path) -> None:
     pe_header = pe_offset + pe_header_rel
     if pe_header_rel < 0x40 or pe_header + 24 > size:
         raise XexError("embedded PE header offset is invalid")
-    if data[pe_header:pe_header + 4] != b"PE\\0\\0":
+    if data[pe_header:pe_header + 4] != bytes((0x50, 0x45, 0, 0)):
         raise XexError("embedded PE signature is missing")
 
     machine = u16le(data, pe_header + 4)
