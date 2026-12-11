@@ -171,8 +171,10 @@ gx_libretro_host_status gx_libretro_host_run_frame(
     if (quick_menu_event != NULL)
         *quick_menu_event = event;
 
-    if (gx_xsdk_input_blocks_core(&host->input))
+    if (gx_xsdk_input_blocks_core(&host->input)) {
+        host->frame_input_sampled = false;
         return GX_LIBRETRO_HOST_PAUSED;
+    }
 
     host->frame_active = true;
     host->core.run();
@@ -354,15 +356,11 @@ static size_t gx_libretro_host_audio_batch(const int16_t *samples,
 
 static void gx_libretro_host_input_poll(void)
 {
-    gx_libretro_host *host = gx_active_host;
-
-    if (host == NULL)
-        return;
-
-    if (!host->frame_active || !host->frame_input_sampled) {
-        (void)gx_xsdk_input_poll(&host->input);
-        host->frame_input_sampled = true;
-    }
+    /*
+     * gx_libretro_host_run_frame() samples both pads before retro_run().
+     * Do not poll again here: libretro input_poll is only a synchronization
+     * point for the core, while input_state reads the already-cached snapshots.
+     */
 }
 
 static int16_t gx_libretro_host_input_state(unsigned port,
@@ -413,4 +411,71 @@ static void gx_libretro_host_log(enum retro_log_level level,
     va_end(arguments);
 
     host->io.log_message(host->io.context, level, message);
+}
+
+const char *gx_libretro_host_get_option(
+    const gx_libretro_host *host, const char *key)
+{
+    if (host == NULL || !host->initialized)
+        return NULL;
+    return gx_libretro_core_options_get_variable(&host->options, key);
+}
+
+gx_core_settings_status gx_libretro_host_set_option(
+    gx_libretro_host *host, const char *key, const char *value)
+{
+    if (host == NULL || !host->initialized)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+    return gx_libretro_core_options_set_value(&host->options, key, value);
+}
+
+gx_core_settings_status gx_libretro_host_cycle_option(
+    gx_libretro_host *host, size_t index, int delta)
+{
+    if (host == NULL || !host->initialized)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+    return gx_libretro_core_options_cycle(&host->options, index, delta);
+}
+
+gx_core_settings_status gx_libretro_host_reset_options_category(
+    gx_libretro_host *host, const char *category)
+{
+    if (host == NULL || !host->initialized)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+    return gx_libretro_core_options_reset_category(&host->options, category);
+}
+
+gx_core_settings_status gx_libretro_host_reset_all_options(
+    gx_libretro_host *host)
+{
+    if (host == NULL || !host->initialized)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+    return gx_libretro_core_options_reset_all(&host->options);
+}
+
+size_t gx_libretro_host_export_option_overrides(
+    const gx_libretro_host *host,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated)
+{
+    if (host == NULL || !host->initialized) {
+        if (truncated != NULL)
+            *truncated = false;
+        return 0U;
+    }
+    return gx_libretro_core_options_export_overrides(
+        &host->options, overrides, capacity, truncated);
+}
+
+gx_core_settings_status gx_libretro_host_import_option_overrides(
+    gx_libretro_host *host,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report)
+{
+    if (host == NULL || !host->initialized)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+    return gx_libretro_core_options_import_overrides(
+        &host->options, overrides, override_count, report);
 }
