@@ -586,14 +586,15 @@ Xenia smoke test и статический анализ — предварите
 - Модель настроек ядра и безопасный config store с backup/restore.
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
-- Host unit tests для Quick Menu, XSDK input adapter, libretro Core Options и libretro host bridge.
+- Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
+- Host unit tests для Quick Menu, XSDK input adapter, libretro Core Options, libretro host bridge и static core symbol bindings.
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #118 для commit `dfb297f2a2ef6978ab5908dceb30add0d1e4ef0d` завершился **success**:
+Последний подтверждённый host CI run #124 для commit `f84e157c31ea3c50e57450004a66081e99b59e07` завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **10/10 тестов**.
+- CTest прошёл полностью: **11/11 тестов**, включая libretro host bridge и static core API bindings.
 
 В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
 
