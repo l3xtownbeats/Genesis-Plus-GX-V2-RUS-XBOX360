@@ -161,6 +161,8 @@ static bool gx_core_option_matches_page(
 
     switch (page) {
     case GX_SETTINGS_PAGE_DISPLAY:
+        return false;
+    case GX_SETTINGS_PAGE_GRAPHICS:
         return strcmp(category, "video") == 0;
     case GX_SETTINGS_PAGE_AUDIO:
         return strcmp(category, "audio") == 0 ||
