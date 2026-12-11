@@ -109,7 +109,7 @@
 - `.github/workflows/xsdk-genesis-core-build.yml` — запускает сборку в Ubuntu runner, кэширует установленный toolchain и загружает архив/отчёты как Actions artifact.
 - Выходной файл: `out/xsdk-genesis-core/genesis_plus_gx_xsdk.a`.
 
-Для первого bring-up CHD временно отключён (`HAVE_CHD=0)); используется big-endian, 16-bit RGB565 и альтернативный software renderer. Источник core остаётся закреплённым на указанном commit. Значения и определения задаются явно в скрипте, без подмены upstream исходников.
+Для первого bring-up CHD временно отключён (`HAVE_CHD=0`); используется big-endian, 16-bit RGB565, `ALT_RENDERER` + `ALIGN_LONG` и compiler flags `-mcpu=cell -fno-pic`, согласованные с xSDK CMake toolchain. Источник core остаётся закреплённым на указанном commit. Значения и определения задаются явно в скрипте, без подмены upstream исходников.
 
 Важно: selector `platform=xenon` используется только для выбора upstream списка исходников и правила создания статического архива. Компилятор и архиватор подменяются на xSDK GCC/ar. Ни `__LIBXENON__`, ни объектные файлы Xenon/libxenon не используются. Это экспериментальная адаптация build recipe, которую нужно оценивать по фактическому логу target build.
 
