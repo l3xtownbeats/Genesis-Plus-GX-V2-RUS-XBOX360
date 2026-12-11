@@ -593,6 +593,7 @@ Xenia smoke test и статический анализ — предварите
 - Модель настроек ядра и безопасный config store с backup/restore.
 - Frontend settings codec `src/settings/frontend_settings_codec.h/.c`: сериализация 4:3/16:9, сглаживания, мёртвой зоны и Core Options overrides в проверяемые config pairs; восстановление только допустимых значений с отчётом по неизвестным/некорректным ключам.
 - XSDK POSIX/FATX storage adapter `src/platform/xsdk_storage.h/.c`: `stat/fopen/fread/fwrite/fflush/fsync/fileno/fclose/rename/unlink` подключены к `gx_config_file_ops`; тестовый сценарий выполняет config save/load через этот же адаптер. Поток записи закрывает файл до rename. Host test подтверждает callback contract на POSIX, но не заменяет тест на FATX-консоли.
+- Deferred persistence controller `src/platform/xsdk_persistence.h/.c`: единый init/load/mark-dirty/explicit-save API, соединяющий host, settings codec, CRC/backup store и XSDK storage. Изменение настройки только ставит dirty flag; дисковый I/O запускается отдельной операцией Save/выхода из настроек, не из input poll.
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
 - Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
@@ -605,11 +606,12 @@ Xenia smoke test и статический анализ — предварите
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #196 для commit `e822664b021602a577bc2a007a71a232bca90588` завершился **success**:
+Последний подтверждённый host CI run #205 завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **16/16 тестов**, включая XSDK storage adapter, config-store integration, Settings menu model, frontend settings codec round-trip, backup/rollback, video settings, deadzone P1/P2, host bridge и static core API bindings.
+- CTest прошёл полностью: **17/17 тестов**, включая XSDK storage adapter, deferred settings persistence, config-store backup/rollback, Settings menu model, frontend settings codec round-trip, video settings, deadzone P1/P2, host bridge и static core API bindings.
 - ROM scanner отдельно проверяет `errno` после `readdir` и ошибку `closedir`; ошибки сканирования возвращают partial result, а не успешный полный каталог.
+- Persistence test доказывает: dirty callback не выполняет I/O, explicit save создаёт файл и backup, а повреждённый основной файл восстанавливается из `.bak` на host POSIX.
 
 В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, deadzone и кэширование, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
 
@@ -637,7 +639,7 @@ Xenia smoke test и статический анализ — предварите
 - System → восстановить видео-дефолты и сбросить core options.
 - Настройки сохраняются/восстанавливаются через `frontend_settings_codec` и существующий CRC/backup `config_store`: значения сериализуются в versioned pairs; неизвестные ключи и испорченные значения пропускаются, остальные применяются.
 
-**Граница реализации:** это проверяемая модель данных, навигации, сериализации и XSDK POSIX/FATX storage adapter. Сам адаптер проверен host-тестом; фактическое FATX-поведение на консоли ещё не подтверждено. Автосохранение из production menu controller, вызов восстановления при старте нового XEX и полноценная графическая отрисовка страниц в NOIR / CHAMPAGNE renderer ещё не подключены.
+**Граница реализации:** проверяемые модели, сериализация, XSDK storage adapter и deferred persistence controller реализованы и проходят host CI. Контроллер пока не вызван production boot flow и меню не вызывает explicit save при выходе; реальный FATX backend на физической консоли ещё не проверен. Полноценная графическая отрисовка страниц в NOIR / CHAMPAGNE renderer и новый XEX также не подключены.
 
 ### 13.3 Target build — текущая точка
 
