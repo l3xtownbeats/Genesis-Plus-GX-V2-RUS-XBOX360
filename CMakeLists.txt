@@ -16,7 +16,7 @@ if(GX_BUILD_HOST_TESTS)
     add_library(gx_launcher_logic STATIC
         src/launcher/rom_extension_filter.c
         src/launcher/rom_catalog.c
-        src/launcher/launcher_model.c)
+        src/launcher/launcher_model.c\n        src/launcher/launcher_state_store.c)
     target_include_directories(gx_launcher_logic PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/launcher")
     set_target_properties(gx_launcher_logic PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
@@ -79,6 +79,9 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(launcher_model_test tests/launcher_model_test.c)
     target_link_libraries(launcher_model_test PRIVATE gx_launcher_logic)
 
+    add_executable(launcher_state_store_test tests/launcher_state_store_test.c)
+    target_link_libraries(launcher_state_store_test PRIVATE gx_launcher_logic)
+
     add_executable(controller_mapping_test tests/controller_mapping_test.c)
     target_link_libraries(controller_mapping_test PRIVATE gx_input_mapping)
 
@@ -111,7 +114,7 @@ if(GX_BUILD_HOST_TESTS)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
-                       launcher_model_test controller_mapping_test core_settings_model_test
+                       launcher_model_test launcher_state_store_test controller_mapping_test core_settings_model_test
                        config_store_test xsdk_storage_test xsdk_input_adapter_test
                        shader_quality_policy_test video_settings_test)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -122,6 +125,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME rom_extension_filter COMMAND rom_extension_filter_test)
     add_test(NAME rom_catalog_scan COMMAND rom_catalog_test)
     add_test(NAME launcher_model COMMAND launcher_model_test)
+    add_test(NAME launcher_state_store COMMAND launcher_state_store_test)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
     add_test(NAME shader_quality_policy COMMAND shader_quality_policy_test)
