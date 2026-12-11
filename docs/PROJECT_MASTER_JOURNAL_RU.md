@@ -591,6 +591,7 @@ Xenia smoke test и статический анализ — предварите
 - XSDK input adapter: один XAM poll каждого user slot за кадр, общий P1 snapshot для хоткея, чтение состояния core из кэша.
 - ROM extension filter, ограниченный рекурсивный каталог ROM и launcher model с сортировкой, поиском, недавними, избранным и сохранением выбора в модели.
 - Модель настроек ядра и безопасный config store с backup/restore.
+- Frontend settings codec `src/settings/frontend_settings_codec.h/.c`: сериализация 4:3/16:9, сглаживания, мёртвой зоны и Core Options overrides в проверяемые config pairs; восстановление только допустимых значений с отчётом по неизвестным/некорректным ключам.
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
 - Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
@@ -603,10 +604,10 @@ Xenia smoke test и статический анализ — предварите
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #176 для commit `6ea15b3e908fcc815abdf474007929f360b3d2a6` завершился **success**:
+Последний подтверждённый host CI run #189 для commit `5c056ce449a1a26ea526da5ad5000d394bc96620` завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **14/14 тестов**, включая Settings menu model, video settings, deadzone для P1/P2, libretro host bridge и static core API bindings.
+- CTest прошёл полностью: **15/15 тестов**, включая Settings menu model, frontend settings codec round-trip, config store backup/rollback, video settings, deadzone для P1/P2, libretro host bridge и static core API bindings.
 
 В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, deadzone и кэширование, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
 
@@ -632,8 +633,9 @@ Xenia smoke test и статический анализ — предварите
 - Controls → Stick Deadzone 0–50%, шаг 5%;
 - Audio / Controls / Game & Saves / Display → реальные Core Options V2 активного Genesis Plus GX, распределённые по category key;
 - System → восстановить видео-дефолты и сбросить core options.
+- Настройки сохраняются/восстанавливаются через `frontend_settings_codec` и существующий CRC/backup `config_store`: значения сериализуются в versioned pairs; неизвестные ключи и испорченные значения пропускаются, остальные применяются.
 
-**Граница реализации:** это проверяемая модель данных и навигации. Полноценная графическая отрисовка этих страниц в NOIR / CHAMPAGNE renderer и подключение видимого меню к реальному XEX ещё не завершены.
+**Граница реализации:** это проверяемая модель данных, навигации и сериализации настроек. Файловые callbacks для FATX/XSDK, автосохранение из production menu controller и полноценная графическая отрисовка страниц в NOIR / CHAMPAGNE renderer ещё не подключены к новому XEX.
 
 ### 13.3 Target build — текущая точка
 
@@ -644,7 +646,7 @@ Xenia smoke test и статический анализ — предварите
 
 В upstream подтверждены отдельные Xenon/libxenon и XEDK/MSVC 2010 targets. Их готовые объектные библиотеки нельзя автоматически связывать с современным xSDK GCC 15.3 / `powerpc-xsdk-elf`; все core и host objects должны собираться в одной ABI-среде.
 
-Экспериментальные xSDK workflow #3 и #4 запускались; на момент этой сводки успешный артефакт core archive ещё не подтверждён. Нельзя считать target build пройденным, пока не получен настоящий архив, manifest и SHA-256. Даже успешная статическая библиотека ещё не является XEX.
+Экспериментальные xSDK workflow #1–#4 завершились неуспешно. В run #4 сборка дошла до pinned xSDK host utility и упала на GCC 15.3 `-Werror=maybe-uninitialized` в `src/xsc_unroll.c`; это не compile error Genesis core и не ABI/link failure. В `tools/build_genesis_core_xsdk.sh` добавлен точечный идемпотентный build-only patch: нулевая инициализация `va/vb` в constant-folding helper, который использует значения только после успешного `find_float()`. `-Werror` не отключается. Workflow #5 с этим patch выполняется; до его завершения результат не подтверждён. Нельзя считать target build пройденным, пока не получен настоящий архив, manifest и SHA-256. Даже успешная статическая библиотека ещё не является XEX.
 
 ### 13.4 Что ещё не готово
 
