@@ -82,6 +82,9 @@ typedef struct gx_libretro_host {
     bool frame_active;
     bool frame_input_sampled;
     bool av_info_notification_pending;
+    uint16_t release_gate_buttons[2];
+    bool release_gate_analog[2];
+    gx_quick_menu_event frame_quick_menu_event;
 } gx_libretro_host;
 
 /*
@@ -105,6 +108,12 @@ gx_libretro_host_status gx_libretro_host_reset(gx_libretro_host *host);
  * callback is suppressed for this frame and input_state reads only snapshots.
  * PAUSED means the Quick Menu is open or L3+R3 is still being released.
  */
+/* Poll both pads exactly once; a subsequent run_frame reuses this snapshot. */
+gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host);
+
+/* Close Quick Menu from an on-screen Resume action; held inputs stay consumed. */
+bool gx_libretro_host_resume_game(gx_libretro_host *host);
+
 gx_libretro_host_status gx_libretro_host_run_frame(
     gx_libretro_host *host,
     gx_quick_menu_event *quick_menu_event);
