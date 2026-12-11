@@ -31,28 +31,12 @@ if(GX_BUILD_HOST_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
     set_target_properties(gx_core_settings PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
-    add_library(gx_xsdk_input_adapter STATIC src/platform/xsdk_input.c)
-    target_include_directories(gx_xsdk_input_adapter PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/input")
-    target_link_libraries(gx_xsdk_input_adapter PUBLIC
-        gx_quick_menu_hotkey gx_input_mapping)
-    set_target_properties(gx_xsdk_input_adapter PROPERTIES
-        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
-
-    add_executable(xsdk_input_adapter_test tests/xsdk_input_adapter_test.c)
-    target_include_directories(xsdk_input_adapter_test PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
-    target_link_libraries(xsdk_input_adapter_test PRIVATE gx_xsdk_input_adapter)
-
     add_library(gx_config_store STATIC src/settings/config_store.c)
     target_include_directories(gx_config_store PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
     set_target_properties(gx_config_store PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
-    # Compile the real XSDK input adapter against a test-only API shim. The shim
-    # mirrors the small input surface in xenosworks/xsdk/include/xsdk/kernel.h.
+    # Host-only shim mirrors the XSDK input ABI. Production builds use real XSDK headers.
     add_library(gx_xsdk_input_adapter STATIC src/platform/xsdk_input.c)
     target_include_directories(gx_xsdk_input_adapter
         PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
@@ -107,7 +91,6 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
     add_test(NAME config_store COMMAND config_store_test)
-    add_test(NAME xsdk_input_adapter COMMAND xsdk_input_adapter_test)
     add_test(NAME xsdk_dual_controller_input_adapter COMMAND xsdk_input_adapter_test)
 
     if(GX_GENESIS_SOURCE_DIR)
