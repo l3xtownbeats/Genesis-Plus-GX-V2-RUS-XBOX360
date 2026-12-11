@@ -313,6 +313,9 @@ static bool save_launcher_state()
 
 static void scan_rom_library()
 {
+    /* Preserve the previous path-keyed state before rebuilding index order. */
+    if (g_library_ready && g_persistence_ready)
+        (void)save_launcher_state();
     std::memset(g_rom_entries, 0, sizeof(g_rom_entries));
     std::memset(g_favorites, 0, sizeof(g_favorites));
     std::memset(g_last_played, 0, sizeof(g_last_played));
