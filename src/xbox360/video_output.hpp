@@ -28,8 +28,9 @@ public:
     /* Uploads a pending CPU copy into a texture whose previous GPU fence is done. */
     bool upload_pending();
 
-    /* Draw the current frame using the ImGui xSDK renderer's nearest sampler. */
-    void draw_game_image(float x, float y, float width, float height);
+    /* Draw with the selected Point or Linear sampler. */
+    void draw_game_image(float x, float y, float width, float height,
+                         bool smoothing_enabled);
 
     /* Call after the frame's draw commands have been submitted. */
     void mark_current_texture_used();
