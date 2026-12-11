@@ -188,6 +188,7 @@ if(GX_BUILD_HOST_TESTS)
             "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
         set_target_properties(gx_libretro_static_core_bindings PROPERTIES
             C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
