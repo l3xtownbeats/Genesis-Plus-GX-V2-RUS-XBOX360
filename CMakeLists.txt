@@ -2,39 +2,38 @@ cmake_minimum_required(VERSION 3.16)
 project(genesis_plus_gx_host_tests C)
 
 option(GX_BUILD_HOST_TESTS "Build portable host-side unit tests (not an Xbox 360 XEX)" ON)
+set(GX_GENESIS_SOURCE_DIR "" CACHE PATH
+    "Path to pinned Genesis Plus GX source tree (needed to compile the real libretro options adapter)")
 
 if(GX_BUILD_HOST_TESTS)
     enable_testing()
 
-    add_library(gx_quick_menu_hotkey STATIC
-        src/input/quick_menu_hotkey.c
-    )
+    add_library(gx_quick_menu_hotkey STATIC src/input/quick_menu_hotkey.c)
     target_include_directories(gx_quick_menu_hotkey PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
-    )
-    set_target_properties(gx_quick_menu_hotkey PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/input")
+    set_target_properties(gx_quick_menu_hotkey PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
     add_library(gx_launcher_logic STATIC
         src/launcher/rom_extension_filter.c
         src/launcher/rom_catalog.c
-        src/launcher/launcher_model.c
-    )
+        src/launcher/launcher_model.c)
     target_include_directories(gx_launcher_logic PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/launcher"
-    )
-    set_target_properties(gx_launcher_logic PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/launcher")
+    set_target_properties(gx_launcher_logic PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
     add_library(gx_input_mapping STATIC src/input/controller_mapping.c)
     target_include_directories(gx_input_mapping PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
-    )
-    set_target_properties(gx_input_mapping PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/input")
+    set_target_properties(gx_input_mapping PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
     add_library(gx_core_settings STATIC src/settings/core_settings_model.c)
     target_include_directories(gx_core_settings PUBLIC
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
-    )
-    set_target_properties(gx_core_settings PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+    set_target_properties(gx_core_settings PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping gx_core_settings)
@@ -73,4 +72,41 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME launcher_model COMMAND launcher_model_test)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
+
+    if(GX_GENESIS_SOURCE_DIR)
+        set(GX_LIBRETRO_INCLUDE_DIR
+            "${GX_GENESIS_SOURCE_DIR}/libretro/libretro-common/include")
+        if(NOT EXISTS "${GX_LIBRETRO_INCLUDE_DIR}/libretro.h")
+            message(FATAL_ERROR
+                "GX_GENESIS_SOURCE_DIR does not contain libretro/libretro-common/include/libretro.h")
+        endif()
+
+        add_library(gx_libretro_core_options_adapter STATIC
+            src/platform/libretro_core_options_adapter.c)
+        target_include_directories(gx_libretro_core_options_adapter PUBLIC
+            "${GX_LIBRETRO_INCLUDE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+        target_link_libraries(gx_libretro_core_options_adapter PUBLIC gx_core_settings)
+        set_target_properties(gx_libretro_core_options_adapter PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(libretro_core_options_adapter_test
+            tests/libretro_core_options_adapter_test.c)
+        target_link_libraries(libretro_core_options_adapter_test
+            PRIVATE gx_libretro_core_options_adapter)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_libretro_core_options_adapter PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(libretro_core_options_adapter_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME libretro_core_options_adapter
+                 COMMAND libretro_core_options_adapter_test)
+    else()
+        message(STATUS
+            "GX_GENESIS_SOURCE_DIR not set: skipping adapter compilation against libretro.h")
+    endif()
 endif()
