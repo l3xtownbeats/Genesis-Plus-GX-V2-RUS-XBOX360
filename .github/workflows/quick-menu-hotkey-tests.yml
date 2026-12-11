@@ -12,6 +12,7 @@ on:
       - 'src/settings/core_settings_model.*'
       - 'src/settings/config_store.*'
       - 'src/platform/xsdk_storage.*'
+      - 'src/platform/xsdk_persistence.*'
       - 'src/settings/frontend_settings_codec.*'
       - 'src/graphics/video_settings.*'
       - 'src/menu/**'
