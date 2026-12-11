@@ -255,9 +255,11 @@ static void draw_game_library()
             if (ImGui::Selectable(label, selected,
                                   0,
                                   ImVec2(0.0f, 38.0f))) {
+                /* A selects the row; game launch remains an explicit action. */
                 g_library.selected_view = i;
-                (void)start_selected_rom();
             }
+            if (selected)
+                ImGui::SetItemDefaultFocus();
             if (ImGui::IsItemFocused())
                 g_library.selected_view = i;
         }
