@@ -90,7 +90,7 @@ static void test_root_categories_match_full_settings_tree(void)
     assert(gx_settings_menu_is_open(&menu));
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_ROOT);
     assert(strcmp(gx_settings_menu_page_title(
-        gx_settings_menu_current_page(&menu)), "Settings") == 0);
+        gx_settings_menu_current_page(&menu)), "Настройки") == 0);
     assert(gx_settings_menu_item_count(&menu) == 7U);
 
     for (i = 0U; i < 7U; ++i) {
