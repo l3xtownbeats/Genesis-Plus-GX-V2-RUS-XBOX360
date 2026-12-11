@@ -4,8 +4,8 @@
 
 static const char *const gx_aspect_values[] = { "4:3", "16:9" };
 static const char *const gx_aspect_labels[] = {
-    "4:3 — Original",
-    "16:9 — Widescreen"
+    "4:3 — Оригинал",
+    "16:9 — Широкий экран"
 };
 
 typedef struct gx_static_menu_item {
@@ -34,73 +34,73 @@ static const gx_static_menu_item gx_root_items[] = {
 };
 
 static const gx_static_menu_item gx_display_items[] = {
-    { GX_SETTINGS_ITEM_CHOICE, "display.aspect", "Aspect Ratio",
-      "4:3 preserves the classic Genesis picture shape. 16:9 fills the wide screen and stretches a standard 4:3 frame.",
+    { GX_SETTINGS_ITEM_CHOICE, "display.aspect", "Соотношение сторон",
+      "4:3 сохраняет классические пропорции Genesis. 16:9 заполняет широкий экран и растягивает стандартный кадр 4:3.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_graphics_items[] = {
-    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Texture Smoothing",
-      "Off uses Point/Nearest for crisp pixels. On uses the Xbox 360 D3D Linear/Bilinear sampler to soften scaling.",
+    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание текстур",
+      "ВЫКЛ — чёткие пиксели (Point/Nearest). ВКЛ — мягкое сглаживание масштабирования (Linear/Bilinear).",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Image Quality",
-      "The active filtering mode. The game image is filtered separately from menu text.",
+    { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Качество изображения",
+      "Текущий режим фильтрации игрового кадра. Текст меню обрабатывается отдельно.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_colour_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "colour.status", "Colour Controls",
-      "No independent colour-correction controls are exposed by the current Genesis Plus GX host yet.",
+    { GX_SETTINGS_ITEM_LABEL, "colour.status", "Настройки цвета",
+      "Отдельные регуляторы коррекции цвета пока не подключены к текущему host.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_audio_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "audio.info", "Core Audio Options",
-      "Options supplied by Genesis Plus GX appear below when the core exposes them.",
+    { GX_SETTINGS_ITEM_LABEL, "audio.info", "Параметры звука ядра",
+      "Здесь отображаются параметры, которые предоставляет ядро Genesis Plus GX.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_control_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "controls.p1", "Player 1",
-      "Xbox controller slot 0 is mapped to libretro player port 1.",
+    { GX_SETTINGS_ITEM_LABEL, "controls.p1", "Игрок 1",
+      "Геймпад Xbox, слот 0, назначен на порт игрока 1.",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "controls.p2", "Player 2",
-      "Xbox controller slot 1 is mapped to libretro player port 2.",
+    { GX_SETTINGS_ITEM_LABEL, "controls.p2", "Игрок 2",
+      "Геймпад Xbox, слот 1, назначен на порт игрока 2.",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_SLIDER, "controls.deadzone", "Stick Deadzone",
-      "Ignore small accidental stick movements. The same deadzone is applied independently to both controllers.",
+    { GX_SETTINGS_ITEM_SLIDER, "controls.deadzone", "Мёртвая зона стиков",
+      "Игнорировать небольшие случайные отклонения стиков. Значение применяется отдельно к обоим геймпадам.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_game_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "game.core_options", "Core Options",
-      "Region, emulated console and compatibility options supplied by the core appear below.",
+    { GX_SETTINGS_ITEM_LABEL, "game.core_options", "Параметры ядра",
+      "Ниже отображаются регион, тип системы и параметры совместимости, доступные в ядре.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_system_items[] = {
-    { GX_SETTINGS_ITEM_ACTION, "system.video_defaults", "Restore Video Defaults",
-      "Restore 4:3 output and disable texture smoothing (Point/Nearest).",
+    { GX_SETTINGS_ITEM_ACTION, "system.video_defaults", "Сбросить настройки изображения",
+      "Вернуть 4:3 и отключить сглаживание текстур (Point/Nearest).",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_ACTION, "system.core_defaults", "Reset Core Options",
-      "Restore every Genesis Plus GX core option to its documented default.",
+    { GX_SETTINGS_ITEM_ACTION, "system.core_defaults", "Сбросить параметры ядра",
+      "Вернуть все параметры Genesis Plus GX к значениям по умолчанию.",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "system.apply", "Apply Behaviour",
-      "Supported changes are applied to the live host state; the application can persist them through its config store.",
+    { GX_SETTINGS_ITEM_LABEL, "system.apply", "Применение настроек",
+      "Поддерживаемые изменения применяются сразу; приложение сохраняет их через config store.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const char *gx_page_title(gx_settings_page_id page)
 {
     switch (page) {
-    case GX_SETTINGS_PAGE_ROOT: return "Settings";
-    case GX_SETTINGS_PAGE_DISPLAY: return "Display";
-    case GX_SETTINGS_PAGE_GRAPHICS: return "Graphics";
-    case GX_SETTINGS_PAGE_COLOUR: return "Colour";
-    case GX_SETTINGS_PAGE_AUDIO: return "Audio";
-    case GX_SETTINGS_PAGE_CONTROLS: return "Controls";
-    case GX_SETTINGS_PAGE_GAME_SAVES: return "Game & Saves";
-    case GX_SETTINGS_PAGE_SYSTEM: return "System";
+    case GX_SETTINGS_PAGE_ROOT: return "Настройки";
+    case GX_SETTINGS_PAGE_DISPLAY: return "Экран";
+    case GX_SETTINGS_PAGE_GRAPHICS: return "Графика";
+    case GX_SETTINGS_PAGE_COLOUR: return "Цвет";
+    case GX_SETTINGS_PAGE_AUDIO: return "Звук";
+    case GX_SETTINGS_PAGE_CONTROLS: return "Управление";
+    case GX_SETTINGS_PAGE_GAME_SAVES: return "Игра и сохранения";
+    case GX_SETTINGS_PAGE_SYSTEM: return "Система";
     default: return "Settings";
     }
 }
@@ -316,8 +316,8 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
                     : NULL;
             item->value = video != NULL && video->smoothing_enabled ? 1 : 0;
             item->value_text = item->value
-                ? "ON — Linear / Original Smooth"
-                : "OFF — Point / Pixel Sharp";
+                ? "ВКЛ — Оригинальное сглаживание (Linear)"
+                : "ВЫКЛ — Чёткие пиксели (Point)";
             item->enabled = video != NULL;
             return true;
         }
@@ -328,8 +328,8 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
                     ? gx_libretro_host_get_video_settings(menu->host)
                     : NULL;
             item->value_text = video != NULL && video->smoothing_enabled
-                ? "Original Smooth (Linear/Bilinear)"
-                : "Maximum Sharpness (Point/Nearest)";
+                ? "Оригинальное сглаживание (Linear/Bilinear)"
+                : "Максимальная чёткость (Point/Nearest)";
             item->enabled = video != NULL;
             return true;
         }
