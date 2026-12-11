@@ -20,6 +20,11 @@ enum {
 typedef struct gx_rom_entry {
     char path[GX_ROM_PATH_MAX];
     char name[GX_ROM_NAME_MAX];
+    char description[512];
+    char year[8];
+    char developer[128];
+    char publisher[128];
+    char genre[96];
     uint64_t size_bytes;
 } gx_rom_entry;
 
