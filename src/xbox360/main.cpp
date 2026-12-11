@@ -11,14 +11,14 @@ extern const unsigned char gx_ui_font_end[];
 }
 
 __asm__(
-    ".section .rodata\\n"
-    ".balign 4\\n"
-    ".globl gx_ui_font_start\\n"
-    "gx_ui_font_start:\\n"
-    ".incbin " GX_UI_FONT_PATH "\\n"
-    ".globl gx_ui_font_end\\n"
-    "gx_ui_font_end:\\n"
-    ".previous\\n"
+    ".section .rodata\n"
+    ".balign 4\n"
+    ".globl gx_ui_font_start\n"
+    "gx_ui_font_start:\n"
+    ".incbin " GX_UI_FONT_PATH "\n"
+    ".globl gx_ui_font_end\n"
+    "gx_ui_font_end:\n"
+    ".previous\n"
 );
 
 #include <xsdk/display.h>
@@ -135,7 +135,7 @@ static void setup_style()
         io.Fonts->AddFontFromMemoryTTF(
             const_cast<unsigned char *>(gx_ui_font_start),
             font_bytes, 18.0f, &font_config, glyph_ranges) == nullptr) {
-        std::printf("[Genesis] Failed to create the Russian UI font atlas\\n");
+        std::printf("[Genesis] Failed to create the Russian UI font atlas\n");
     }
 
     ImGuiStyle &style = ImGui::GetStyle();
