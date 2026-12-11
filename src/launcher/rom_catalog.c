@@ -99,17 +99,17 @@ static void gx_copy_metadata_value(char *destination, size_t capacity,
     size_t length;
     if (destination == NULL || capacity == 0U || value == NULL)
         return;
-    while (*value == ' ' || *value == '\\t')
+    while (*value == ' ' || *value == '\t')
         ++value;
     length = strlen(value);
     while (length > 0U &&
-           (value[length - 1U] == '\\r' || value[length - 1U] == '\\n' ||
-            value[length - 1U] == ' ' || value[length - 1U] == '\\t'))
+           (value[length - 1U] == '\r' || value[length - 1U] == '\n' ||
+            value[length - 1U] == ' ' || value[length - 1U] == '\t'))
         --length;
     if (length >= capacity)
         length = capacity - 1U;
     memcpy(destination, value, length);
-    destination[length] = '\\0';
+    destination[length] = '\0';
 }
 
 static void gx_load_sidecar_metadata(gx_rom_entry *entry)
@@ -136,9 +136,9 @@ static void gx_load_sidecar_metadata(gx_rom_entry *entry)
         char *key;
         if (separator == NULL)
             continue;
-        *separator++ = '\\0';
+        *separator++ = '\0';
         key = line;
-        while (*key == ' ' || *key == '\\t')
+        while (*key == ' ' || *key == '\t')
             ++key;
         if (strcmp(key, "description") == 0)
             gx_copy_metadata_value(entry->description, sizeof(entry->description), separator);
