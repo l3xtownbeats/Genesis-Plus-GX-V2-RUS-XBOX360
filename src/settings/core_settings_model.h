@@ -24,6 +24,17 @@ typedef struct gx_core_setting_state {
     bool user_override;
 } gx_core_setting_state;
 
+typedef struct gx_core_setting_override {
+    const char *key;
+    const char *value;
+} gx_core_setting_override;
+
+typedef struct gx_core_settings_import_report {
+    size_t applied;
+    size_t unknown_keys;
+    size_t invalid_values;
+} gx_core_settings_import_report;
+
 typedef struct gx_core_settings_model {
     const gx_core_setting_source *sources;
     gx_core_setting_state *states;
@@ -72,6 +83,20 @@ gx_core_settings_status gx_core_settings_reset_all(
     gx_core_settings_model *model);
 bool gx_core_settings_take_values_changed(gx_core_settings_model *model);
 void gx_core_settings_clear_dirty(gx_core_settings_model *model);
+
+/* Export only explicitly changed values; no default values are written. */
+size_t gx_core_settings_export_overrides(
+    const gx_core_settings_model *model,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated);
+
+/* Import recognized keys/values; unknown or obsolete keys are counted and skipped. */
+gx_core_settings_status gx_core_settings_import_overrides(
+    gx_core_settings_model *model,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report);
 
 #ifdef __cplusplus
 }
