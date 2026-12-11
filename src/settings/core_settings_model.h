@@ -14,6 +14,7 @@ typedef struct gx_core_setting_source {
     const char *description;
     const char *category;
     const char *const *values;
+    const char *const *value_labels;
     size_t value_count;
     const char *default_value;
 } gx_core_setting_source;
@@ -49,6 +50,8 @@ gx_core_settings_status gx_core_settings_init(
 
 const char *gx_core_settings_get_value(const gx_core_settings_model *model,
                                        const char *key);
+const char *gx_core_settings_get_value_label(
+    const gx_core_settings_model *model, size_t setting_index);
 const gx_core_setting_source *gx_core_settings_get_source(
     const gx_core_settings_model *model, size_t setting_index);
 const char *gx_core_settings_get_category(const gx_core_settings_model *model,
