@@ -20,7 +20,8 @@ typedef enum gx_settings_page_id {
     GX_SETTINGS_PAGE_AUDIO,
     GX_SETTINGS_PAGE_CONTROLS,
     GX_SETTINGS_PAGE_GAME_SAVES,
-    GX_SETTINGS_PAGE_SYSTEM
+    GX_SETTINGS_PAGE_SYSTEM,
+    GX_SETTINGS_PAGE_MENU_STYLE
 } gx_settings_page_id;
 
 /* Mirrors the menu item vocabulary used by the SMAS-Xbox-360 menu. */
