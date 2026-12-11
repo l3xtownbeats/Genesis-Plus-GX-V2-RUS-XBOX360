@@ -42,6 +42,15 @@ gx_quick_menu_event gx_quick_menu_hotkey_update(
     return event;
 }
 
+void gx_quick_menu_hotkey_close(gx_quick_menu_hotkey *state)
+{
+    if (state == NULL || !state->menu_open)
+        return;
+
+    state->menu_open = false;
+    state->wait_for_chord_release = true;
+}
+
 bool gx_quick_menu_is_open(const gx_quick_menu_hotkey *state)
 {
     return state != NULL && state->menu_open;
