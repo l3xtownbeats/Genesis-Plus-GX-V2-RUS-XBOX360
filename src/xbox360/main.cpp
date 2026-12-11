@@ -56,8 +56,8 @@ constexpr const char *kSettingsPath = "game:/settings.cfg";
 static gx_libretro_host g_host;
 static gx_settings_menu g_settings_menu;
 static char g_rom_search[GX_LAUNCHER_SEARCH_MAX] = {};
-static int16_t g_settings_previous_stick_x = 0;
-static int16_t g_settings_previous_stick_y = 0;
+static int g_settings_repeat_direction = 0;
+static unsigned g_settings_repeat_frames = 0U;
 static gx_rom_entry g_rom_entries[kMaxRoms];
 static bool g_favorites[kMaxRoms];
 static uint64_t g_last_played[kMaxRoms];
@@ -286,27 +286,49 @@ static void handle_settings_input(const INPUT_STATE &physical,
                                   uint16_t pressed)
 {
     gx_settings_menu_result result = GX_SETTINGS_MENU_NO_CHANGE;
+    const uint16_t held = physical.gamepad.buttons;
     const int16_t stick_x = physical.gamepad.thumb_lx;
     const int16_t stick_y = physical.gamepad.thumb_ly;
-    bool moved = false;
+    int direction = 0;
+    gx_settings_menu_input navigation = GX_SETTINGS_INPUT_UP;
 
-    if ((pressed & INPUT_GAMEPAD_DPAD_UP) != 0U ||
-        (stick_y > 18000 && g_settings_previous_stick_y <= 18000))
-        result = gx_settings_menu_handle_input(
-            &g_settings_menu, GX_SETTINGS_INPUT_UP);
-    else if ((pressed & INPUT_GAMEPAD_DPAD_DOWN) != 0U ||
-             (stick_y < -18000 && g_settings_previous_stick_y >= -18000))
-        result = gx_settings_menu_handle_input(
-            &g_settings_menu, GX_SETTINGS_INPUT_DOWN);
-    else if ((pressed & INPUT_GAMEPAD_DPAD_LEFT) != 0U ||
-             (stick_x < -18000 && g_settings_previous_stick_x >= -18000))
-        result = gx_settings_menu_handle_input(
-            &g_settings_menu, GX_SETTINGS_INPUT_LEFT);
-    else if ((pressed & INPUT_GAMEPAD_DPAD_RIGHT) != 0U ||
-             (stick_x > 18000 && g_settings_previous_stick_x <= 18000))
-        result = gx_settings_menu_handle_input(
-            &g_settings_menu, GX_SETTINGS_INPUT_RIGHT);
-    else if ((pressed & INPUT_GAMEPAD_A) != 0U)
+    /* Edge-trigger once, then repeat at a controlled rate while held. */
+    if ((held & INPUT_GAMEPAD_DPAD_UP) != 0U || stick_y > 18000) {
+        direction = 1;
+        navigation = GX_SETTINGS_INPUT_UP;
+    } else if ((held & INPUT_GAMEPAD_DPAD_DOWN) != 0U || stick_y < -18000) {
+        direction = 2;
+        navigation = GX_SETTINGS_INPUT_DOWN;
+    } else if ((held & INPUT_GAMEPAD_DPAD_LEFT) != 0U || stick_x < -18000) {
+        direction = 3;
+        navigation = GX_SETTINGS_INPUT_LEFT;
+    } else if ((held & INPUT_GAMEPAD_DPAD_RIGHT) != 0U || stick_x > 18000) {
+        direction = 4;
+        navigation = GX_SETTINGS_INPUT_RIGHT;
+    }
+
+    if (direction == 0) {
+        g_settings_repeat_direction = 0;
+        g_settings_repeat_frames = 0U;
+    } else {
+        const bool direction_changed =
+            direction != g_settings_repeat_direction;
+        if (direction_changed) {
+            g_settings_repeat_direction = direction;
+            g_settings_repeat_frames = 0U;
+        } else if (g_settings_repeat_frames < 18U) {
+            ++g_settings_repeat_frames;
+        } else if (((g_settings_repeat_frames - 18U) % 5U) == 0U) {
+            result = gx_settings_menu_handle_input(&g_settings_menu, navigation);
+        } else {
+            ++g_settings_repeat_frames;
+        }
+
+        if (direction_changed)
+            result = gx_settings_menu_handle_input(&g_settings_menu, navigation);
+    }
+
+    if ((pressed & INPUT_GAMEPAD_A) != 0U)
         result = gx_settings_menu_handle_input(
             &g_settings_menu, GX_SETTINGS_INPUT_CONFIRM);
 
@@ -319,12 +341,8 @@ static void handle_settings_input(const INPUT_STATE &physical,
         }
     }
 
-    (void)moved;
     (void)result;
-    g_settings_previous_stick_x = stick_x;
-    g_settings_previous_stick_y = stick_y;
 }
-
 static void process_launcher_input()
 {
     const INPUT_STATE &physical = g_host.input.physical[0];
@@ -339,8 +357,8 @@ static void process_launcher_input()
             (void)save_settings(false);
         } else {
             (void)gx_settings_menu_show(&g_settings_menu);
-            g_settings_previous_stick_x = 0;
-            g_settings_previous_stick_y = 0;
+            g_settings_repeat_direction = 0;
+            g_settings_repeat_frames = 0U;
         }
     }
 
@@ -365,8 +383,11 @@ static void draw_header()
         g_settings_page = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f)))
+    if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f))) {
+        if (!g_settings_page)
+            (void)gx_settings_menu_show(&g_settings_menu);
         g_settings_page = true;
+    }
     ImGui::SameLine();
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 230.0f);
     ImGui::TextDisabled("НАЙДЕНО: %u",
@@ -543,6 +564,8 @@ static void draw_settings()
         ImGui::Selectable(row, i == selected,
                           0,
                           ImVec2(0.0f, 48.0f));
+        if (i == selected)
+            ImGui::SetScrollHereY(0.5f);
         if (!item.enabled)
             ImGui::PopStyleVar();
         ImGui::PopID();
