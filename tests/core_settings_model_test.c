@@ -90,7 +90,7 @@ static void test_invalid_definition_tables(void)
     static const char *const values[] = { "yes", "no" };
     static const gx_core_setting_source duplicate[] = {
         { "same", "one", NULL, "system", values, NULL, 2U, "yes" },
-        { "same", "two", NULL, "system", values, 2U, "yes" }
+        { "same", "two", NULL, "system", values, NULL, 2U, "yes" }
     };
     static const gx_core_setting_source bad_default[] = {
         { "bad", "bad", NULL, "system", values, NULL, 2U, "maybe" }
