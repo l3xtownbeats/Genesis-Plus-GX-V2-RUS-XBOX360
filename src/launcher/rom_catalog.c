@@ -115,9 +115,17 @@ static void gx_scan_directory(struct gx_rom_scan_context *context,
 
     ++context->result->directories_visited;
 
-    while (!context->result->truncated &&
-           (item = readdir(directory)) != NULL) {
+    while (!context->result->truncated) {
         char child_path[GX_ROM_PATH_MAX];
+        errno = 0;
+        item = readdir(directory);
+        if (item == NULL) {
+            /* POSIX distinguishes end-of-directory from an enumeration error. */
+            if (errno != 0)
+                ++context->result->path_errors;
+            break;
+        }
+
         struct stat status;
 
         if (strcmp(item->d_name, ".") == 0 || strcmp(item->d_name, "..") == 0)
@@ -181,7 +189,8 @@ static void gx_scan_directory(struct gx_rom_scan_context *context,
         }
     }
 
-    (void)closedir(directory);
+    if (closedir(directory) != 0)
+        ++context->result->path_errors;
 }
 
 gx_rom_scan_status gx_rom_catalog_scan(
