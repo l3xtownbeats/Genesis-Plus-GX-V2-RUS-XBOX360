@@ -1,0 +1,94 @@
+name: Inspect Genesis GX source archive
+
+on:
+  push:
+    branches:
+      - feature/in-game-osd-menu
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-archive:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+
+      - name: Test and extract multipart archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "Genesis GX.part1.rar"
+          test -s "Genesis GX.part2.rar"
+          7z t "Genesis GX.part1.rar"
+          mkdir -p extracted out/source_snapshot
+          7z x -y -o"$PWD/extracted" "Genesis GX.part1.rar"
+          find extracted -type f -printf '%P\t%s bytes\n' | sort > out/archive_inventory.tsv
+          find extracted -type f | wc -l > out/extracted_file_count.txt
+
+      - name: Collect source and build files only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          root = Path("extracted")
+          out = Path("out/source_snapshot")
+          exts = {
+              ".c", ".h", ".cc", ".hh", ".cpp", ".hpp", ".cxx", ".hxx",
+              ".s", ".S", ".asm", ".inc", ".mak", ".mk", ".cmake",
+              ".y", ".yy", ".l", ".ll", ".sh", ".ps1", ".bat", ".cmd",
+              ".hlsl", ".glsl", ".fx", ".vsh", ".psh", ".shader",
+              ".vcxproj", ".filters", ".sln", ".props", ".targets"
+          }
+          exact = {
+              "Makefile", "makefile", "CMakeLists.txt", "configure",
+              "configure.ac", "autogen.sh", "meson.build", "BUILD",
+              "BUILD.bazel", "WORKSPACE", "README", "README.md",
+              "LICENSE", "COPYING", "NOTICE"
+          }
+          copied = []
+          for p in root.rglob("*"):
+              if not p.is_file():
+                  continue
+              if p.suffix in exts or p.name in exact:
+                  rel = p.relative_to(root)
+                  target = out / rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(p, target)
+                  copied.append((str(rel), p.stat().st_size))
+          report = Path("out/source_manifest.tsv")
+          report.write_text(
+              "path\tsize_bytes\n" +
+              "".join(f"{name}\t{size}\n" for name, size in sorted(copied)),
+              encoding="utf-8"
+          )
+          Path("out/source_file_count.txt").write_text(str(len(copied)) + "\n", encoding="utf-8")
+          print(f"Collected {len(copied)} source/build files")
+          PY
+
+      - name: Package source snapshot
+        run: |
+          cd out
+          zip -qr source_snapshot.zip source_snapshot source_manifest.tsv source_file_count.txt
+
+      - name: Upload inspection result
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-gx-source-inspection
+          path: |
+            out/archive_inventory.tsv
+            out/extracted_file_count.txt
+            out/source_manifest.tsv
+            out/source_file_count.txt
+            out/source_snapshot.zip
+          if-no-files-found: error
+          retention-days: 7
