@@ -38,7 +38,7 @@ export PATH="$XSDK_PREFIX/bin:$PATH"
 if [[ ! -x "${TARGET_PREFIX}gcc" || ! -x "${TARGET_PREFIX}ar" || ! -x "${TARGET_PREFIX}nm" ]]; then
     printf '== Build the pinned xSDK cross toolchain\n'
     PREFIX="$XSDK_PREFIX" WORK="$XSDK_WORK" JOBS="$JOBS" \
-        "$XSDK_SOURCE_DIR/tools/toolchain/build.sh"
+        bash "$XSDK_SOURCE_DIR/tools/toolchain/build.sh"
 else
     printf '== Reuse the cached xSDK cross toolchain at %s\n' "$XSDK_PREFIX"
 fi
