@@ -390,6 +390,26 @@ static bool gx_item_selectable(const gx_settings_menu_item_view *item)
            item->kind != GX_SETTINGS_ITEM_SEPARATOR;
 }
 
+static void gx_select_first(gx_settings_menu *menu)
+{
+    size_t index;
+    const size_t count = gx_settings_menu_item_count(menu);
+
+    if (menu == NULL || menu->depth == 0U)
+        return;
+
+    for (index = 0U; index < count; ++index) {
+        gx_settings_menu_item_view item;
+        if (gx_settings_menu_get_item(menu, index, &item) &&
+            gx_item_selectable(&item)) {
+            menu->selections[menu->depth - 1U] = index;
+            return;
+        }
+    }
+
+    menu->selections[menu->depth - 1U] = 0U;
+}
+
 static bool gx_move_selection(gx_settings_menu *menu, int direction)
 {
     size_t count;
@@ -500,7 +520,7 @@ static gx_settings_menu_result gx_activate_item(gx_settings_menu *menu,
         menu->pages[menu->depth] = item.submenu_page;
         menu->selections[menu->depth] = 0U;
         ++menu->depth;
-        (void)gx_move_selection(menu, 1);
+        gx_select_first(menu);
         return GX_SETTINGS_MENU_PAGE_CHANGED;
     }
 
