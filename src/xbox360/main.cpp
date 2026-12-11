@@ -288,7 +288,8 @@ static bool save_launcher_state()
     gx_config_file_ops *ops = &g_persistence.file_ops;
     size_t bytes_written = 0U;
 
-    if (!g_persistence_ready || !g_library_ready)
+    if (!g_persistence_ready || !g_library_ready ||
+        g_scan_status != GX_ROM_SCAN_OK || g_scan_result.count == 0U)
         return false;
     if (!gx_launcher_state_encode(g_rom_entries, g_favorites, g_last_played,
                                   g_scan_result.count, g_launcher_state_buffer,
