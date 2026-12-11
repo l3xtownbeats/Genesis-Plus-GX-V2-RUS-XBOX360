@@ -651,7 +651,16 @@ Xenia smoke test и статический анализ — предварите
 
 В upstream подтверждены отдельные Xenon/libxenon и XEDK/MSVC 2010 targets. Их готовые объектные библиотеки нельзя автоматически связывать с современным xSDK GCC 15.3 / `powerpc-xsdk-elf`; все core и host objects должны собираться в одной ABI-среде.
 
-Экспериментальные xSDK workflow #1–#4 завершились неуспешно. В run #4 сборка дошла до pinned xSDK host utility и упала на GCC 15.3 `-Werror=maybe-uninitialized` в `src/xsc_unroll.c`; это не compile error Genesis core и не ABI/link failure. В `tools/build_genesis_core_xsdk.sh` добавлен точечный идемпотентный build-only patch: нулевая инициализация `va/vb` в constant-folding helper, который использует значения только после успешного `find_float()`. `-Werror` не отключается. Workflow #5 с этим patch выполняется; до его завершения результат не подтверждён. Нельзя считать target build пройденным, пока не получен настоящий архив, manifest и SHA-256. Даже успешная статическая библиотека ещё не является XEX.
+Экспериментальные xSDK workflow #1–#4 завершились неуспешно из-за GCC 15.3 `-Werror=maybe-uninitialized` в pinned xSDK host utility `src/xsc_unroll.c`, а не из-за ошибок Genesis core или ABI. В `tools/build_genesis_core_xsdk.sh` добавлен точечный идемпотентный build-only patch: нулевая инициализация `va/vb` в constant-folding helper, значения которого используются только после успешного `find_float()`. `-Werror` не отключается.
+
+**Workflow #5 — SUCCESS:** настоящий Genesis Plus GX static core собран pinned xSDK GCC 15.3 / `powerpc-xsdk-elf`:
+- `genesis_plus_gx_xsdk.a`: 4,562,816 bytes;
+- SHA-256: `24eb1974292e5fc72a33d94cb15c92a07052a6b201654678574af9b554e10f08`;
+- 71 object member; подтверждены основные `retro_*` exports, включая `retro_api_version`, `retro_init`, `retro_load_game`, `retro_run` и callbacks;
+- Actions artifact `genesis-plus-gx-xsdk-core`, ID `16555978613`, ZIP 1,353,014 bytes, SHA-256 ZIP `397ceb384a38dc2c2c3e321fb347038c87102c8a497e542d0c16a6352ab00562`;
+- manifest, SHA256SUMS, member list, symbols и toolchain build logs находятся в artifact.
+
+Run #5 build result подтверждён, но архив статический: это **не XEX и не proof of runtime execution**. Следующий workflow #6 выполняет compile-only smoke всех 17 portable frontend C-модулей тем же xSDK target compiler и реальными xSDK headers, со строгим `-Werror`; это gate до минимальной host/core link.
 
 ### 13.4 Что ещё не готово
 
@@ -665,7 +674,9 @@ Xenia smoke test и статический анализ — предварите
 
 ### Следующий инженерный gate
 
-**Закрыть воспроизводимую сборку Genesis Plus GX core под xSDK ABI, затем связать минимальный xSDK XEX host с core.** После этого последовательно подключить Xenos presentation, audio, реальные callbacks, меню и launcher. Не переходить к заявлениям о release candidate до получения XEX, manifest/SHA-256 и полного аппаратного теста на Xbox 360.
+**Следующий инженерный gate**
+
+Закрыть compile-only xSDK target smoke всех frontend modules (workflow #6), затем создать минимальный native xSDK XEX host, статически связать core + host и проверить XEX packaging. После этого последовательно подключить Xenos presentation, audio, реальные callbacks, меню и launcher. Не переходить к release candidate до XEX, manifest/SHA-256 и полного аппаратного теста на Xbox 360.
 
 ## 14. Правило ведения журнала
 
