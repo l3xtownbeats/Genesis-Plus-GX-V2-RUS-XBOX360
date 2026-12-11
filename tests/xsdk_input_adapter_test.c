@@ -140,6 +140,36 @@ static void test_hotkey_release_rearm_and_consume_until_release(void)
     assert(!gx_xsdk_input_blocks_core(&input));
 }
 
+static void test_deadzone_is_applied_to_both_analog_ports(void)
+{
+    gx_xsdk_input input;
+    const gx_libretro_pad_state *p1;
+    const gx_libretro_pad_state *p2;
+
+    reset_test_api();
+    responses[0].state.gamepad.thumb_lx = 16000;
+    responses[1].state.gamepad.thumb_lx = 24000;
+    gx_xsdk_input_init(&input);
+
+    assert(gx_xsdk_input_get_deadzone(&input) == 0U);
+    assert(gx_xsdk_input_set_deadzone(&input, 50U));
+    assert(!gx_xsdk_input_set_deadzone(&input, 51U));
+    assert(gx_xsdk_input_get_deadzone(&input) == 50U);
+
+    assert(gx_xsdk_input_poll(&input) == GX_QUICK_MENU_EVENT_NONE);
+    p1 = gx_xsdk_input_port(&input, 0U);
+    p2 = gx_xsdk_input_port(&input, 1U);
+    assert(p1 != NULL && p2 != NULL);
+    assert(p1->analog[0][0] == 0);
+    assert(p2->analog[0][0] > 0);
+    assert(p2->analog[0][0] < 24000);
+    assert(responses[0].calls == 1U);
+    assert(responses[1].calls == 1U);
+
+    assert(gx_xsdk_input_set_deadzone(&input, 0U));
+    assert(gx_xsdk_input_get_deadzone(&input) == 0U);
+}
+
 static void test_disconnect_clears_only_the_disconnected_port(void)
 {
     gx_xsdk_input input;
@@ -166,6 +196,7 @@ int main(void)
 {
     test_one_poll_per_slot_and_cached_access();
     test_hotkey_release_rearm_and_consume_until_release();
+    test_deadzone_is_applied_to_both_analog_ports();
     test_disconnect_clears_only_the_disconnected_port();
     puts("PASS: XSDK dual-controller input adapter tests");
     return 0;
