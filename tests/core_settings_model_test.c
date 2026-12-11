@@ -84,6 +84,54 @@ static void test_validation_and_reset(void)
     assert(strcmp(gx_core_settings_get_value(&model, "genesis_plus_gx_sound_output"), "stereo") == 0);
 }
 
+static void test_override_export_and_import(void)
+{
+    gx_core_settings_model source_model;
+    gx_core_settings_model loaded_model;
+    gx_core_setting_state source_states[4];
+    gx_core_setting_state loaded_states[4];
+    gx_core_setting_override exported[4];
+    const gx_core_setting_override persisted[] = {
+        { "genesis_plus_gx_region_detect", "pal" },
+        { "removed_option_from_old_core", "true" },
+        { "genesis_plus_gx_sound_output", "not-a-real-mode" }
+    };
+    gx_core_settings_import_report report;
+    bool truncated = false;
+    size_t exported_count;
+
+    assert(gx_core_settings_init(&source_model, options, source_states, 4U) ==
+           GX_CORE_SETTINGS_OK);
+    assert(gx_core_settings_set_value(&source_model,
+        "genesis_plus_gx_region_detect", "ntsc-j") == GX_CORE_SETTINGS_OK);
+    assert(gx_core_settings_set_value(&source_model,
+        "genesis_plus_gx_sound_output", "mono") == GX_CORE_SETTINGS_OK);
+
+    exported_count = gx_core_settings_export_overrides(
+        &source_model, exported, 4U, &truncated);
+    assert(exported_count == 2U);
+    assert(!truncated);
+    assert(strcmp(exported[0].key, "genesis_plus_gx_region_detect") == 0);
+    assert(strcmp(exported[0].value, "ntsc-j") == 0);
+
+    exported_count = gx_core_settings_export_overrides(
+        &source_model, exported, 1U, &truncated);
+    assert(exported_count == 1U);
+    assert(truncated);
+
+    assert(gx_core_settings_init(&loaded_model, options, loaded_states, 4U) ==
+           GX_CORE_SETTINGS_OK);
+    assert(gx_core_settings_import_overrides(
+        &loaded_model, persisted, 3U, &report) == GX_CORE_SETTINGS_OK);
+    assert(report.applied == 1U);
+    assert(report.unknown_keys == 1U);
+    assert(report.invalid_values == 1U);
+    assert(strcmp(gx_core_settings_get_value(
+        &loaded_model, "genesis_plus_gx_region_detect"), "pal") == 0);
+    assert(strcmp(gx_core_settings_get_value(
+        &loaded_model, "genesis_plus_gx_sound_output"), "stereo") == 0);
+}
+
 static void test_invalid_definition_tables(void)
 {
     gx_core_settings_model model;
@@ -110,6 +158,7 @@ int main(void)
     test_defaults_lookup_and_categories();
     test_set_cycle_and_dirty_flag();
     test_validation_and_reset();
+    test_override_export_and_import();
     test_invalid_definition_tables();
     puts("PASS: core settings model tests");
     return 0;
