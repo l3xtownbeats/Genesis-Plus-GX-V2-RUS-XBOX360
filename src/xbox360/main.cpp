@@ -262,6 +262,8 @@ static void load_launcher_state()
     size_t bytes_read = 0U;
     const int exists = ops->exists(ops->context, kLauncherStatePath);
 
+    std::memset(g_state_favorites_temp, 0, sizeof(g_state_favorites_temp));
+    std::memset(g_state_played_temp, 0, sizeof(g_state_played_temp));
     if (exists != 1)
         return;
 
