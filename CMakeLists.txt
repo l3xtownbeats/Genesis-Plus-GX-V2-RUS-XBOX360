@@ -152,6 +152,40 @@ if(GX_BUILD_HOST_TESTS)
         endif()
 
         add_test(NAME libretro_host_bridge COMMAND libretro_host_test)
+
+        # Bind the statically linked Genesis Plus GX libretro entry points into
+        # the host API table; this is the production bridge used by the XEX.
+        add_library(gx_libretro_static_core_bindings STATIC
+            src/platform/libretro_static_core_bindings.c)
+        target_include_directories(gx_libretro_static_core_bindings PUBLIC
+            "${GX_LIBRETRO_INCLUDE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+        set_target_properties(gx_libretro_static_core_bindings PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(libretro_static_core_bindings_test
+            tests/libretro_static_core_bindings_test.c)
+        target_include_directories(libretro_static_core_bindings_test PRIVATE
+            "${GX_LIBRETRO_INCLUDE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+        target_link_libraries(libretro_static_core_bindings_test
+            PRIVATE gx_libretro_static_core_bindings)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_libretro_static_core_bindings PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(libretro_static_core_bindings_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME libretro_static_core_bindings
+                 COMMAND libretro_static_core_bindings_test)
     else()
         message(STATUS
             "GX_GENESIS_SOURCE_DIR not set: skipping adapter compilation against libretro.h")
