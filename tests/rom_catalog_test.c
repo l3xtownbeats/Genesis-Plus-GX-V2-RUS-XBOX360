@@ -120,12 +120,12 @@ static void test_per_rom_sidecar_metadata(void)
         assert(n > 0 && (size_t)n < sizeof(meta));
     }
     make_file(meta,
-        "year=1991\\n"
-        "description=Blue hedgehog adventure\\n"
-        "developer=Sonic Team\\n"
-        "publisher=SEGA\\n"
-        "genre=Platform\\n"
-        "unknown=ignored\\n");
+        "year=1991\n"
+        "description=Blue hedgehog adventure\n"
+        "developer=Sonic Team\n"
+        "publisher=SEGA\n"
+        "genre=Platform\n"
+        "unknown=ignored\n");
     assert(gx_rom_catalog_scan(root, core_extensions, entries, 4U, 0U, &result)
            == GX_ROM_SCAN_OK);
     assert(result.count == 1U);
