@@ -1,5 +1,6 @@
 #include "core_settings_model.h"
 
+#include <stdint.h>
 #include <string.h>
 
 static size_t gx_find_setting(const gx_core_settings_model *model,
