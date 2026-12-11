@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'tools/build_genesis_core_xsdk.sh'
+      - 'tools/verify_xex2.py'
       - '.github/workflows/xsdk-genesis-core-build.yml'
   workflow_dispatch:
 
