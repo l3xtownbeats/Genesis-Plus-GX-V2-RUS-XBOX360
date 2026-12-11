@@ -111,6 +111,23 @@ const gx_core_setting_source *gx_core_settings_get_source(
     return &model->sources[setting_index];
 }
 
+const char *gx_core_settings_get_value_label(
+    const gx_core_settings_model *model, size_t setting_index)
+{
+    const gx_core_setting_source *source =
+        gx_core_settings_get_source(model, setting_index);
+    size_t selected;
+
+    if (source == NULL)
+        return NULL;
+
+    selected = model->states[setting_index].selected_value;
+    if (source->value_labels == NULL || selected >= source->value_count ||
+        source->value_labels[selected] == NULL)
+        return gx_core_settings_get_value(model, source->key);
+    return source->value_labels[selected];
+}
+
 const char *gx_core_settings_get_category(const gx_core_settings_model *model,
                                           size_t setting_index)
 {
