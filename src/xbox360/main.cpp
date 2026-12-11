@@ -287,8 +287,15 @@ static void handle_settings_input(const INPUT_STATE &physical,
 {
     gx_settings_menu_result result = GX_SETTINGS_MENU_NO_CHANGE;
     const uint16_t held = physical.gamepad.buttons;
-    const int16_t stick_x = physical.gamepad.thumb_lx;
-    const int16_t stick_y = physical.gamepad.thumb_ly;
+    /* Either analog stick can navigate settings; prefer the left stick when both move. */
+    const int16_t left_x = physical.gamepad.thumb_lx;
+    const int16_t left_y = physical.gamepad.thumb_ly;
+    const int16_t right_x = physical.gamepad.thumb_rx;
+    const int16_t right_y = physical.gamepad.thumb_ry;
+    const bool left_active = left_x > 18000 || left_x < -18000 ||
+                             left_y > 18000 || left_y < -18000;
+    const int16_t stick_x = left_active ? left_x : right_x;
+    const int16_t stick_y = left_active ? left_y : right_y;
     int direction = 0;
     gx_settings_menu_input navigation = GX_SETTINGS_INPUT_UP;
 
@@ -344,6 +351,19 @@ static void handle_settings_input(const INPUT_STATE &physical,
 
     (void)result;
 }
+static void toggle_launcher_settings()
+{
+    const bool leaving_settings = g_settings_page;
+    g_settings_page = !g_settings_page;
+    if (leaving_settings) {
+        (void)save_settings(false);
+    } else {
+        (void)gx_settings_menu_show(&g_settings_menu);
+        g_settings_repeat_direction = 0;
+        g_settings_repeat_frames = 0U;
+    }
+}
+
 static void process_launcher_input()
 {
     const INPUT_STATE &physical = g_host.input.physical[0];
@@ -351,17 +371,10 @@ static void process_launcher_input()
     const uint16_t pressed =
         static_cast<uint16_t>(buttons & ~g_previous_buttons);
 
-    if ((pressed & INPUT_GAMEPAD_LEFT_SHOULDER) != 0U) {
-        const bool leaving_settings = g_settings_page;
-        g_settings_page = !g_settings_page;
-        if (leaving_settings) {
-            (void)save_settings(false);
-        } else {
-            (void)gx_settings_menu_show(&g_settings_menu);
-            g_settings_repeat_direction = 0;
-            g_settings_repeat_frames = 0U;
-        }
-    }
+    /* Start/Pause is a settings shortcut on the launcher only. During gameplay
+     * it remains a Genesis controller button and is never intercepted here. */
+    if ((pressed & (INPUT_GAMEPAD_LEFT_SHOULDER | INPUT_GAMEPAD_START)) != 0U)
+        toggle_launcher_settings();
 
     if (g_settings_page) {
         handle_settings_input(physical, pressed);
@@ -561,7 +574,7 @@ static void draw_game_library()
     }
     ImGui::Separator();
     ImGui::TextDisabled("A  ЗАПУСК   X  ИЗБРАННОЕ");
-    ImGui::TextDisabled("Y  СОРТИРОВКА   LB  НАСТРОЙКИ");
+    ImGui::TextDisabled("Y  СОРТИРОВКА   LB / START  НАСТРОЙКИ");
     ImGui::EndChild();
 }
 
@@ -673,7 +686,7 @@ static void draw_settings()
 
     ImGui::Separator();
     ImGui::TextDisabled(
-        "↑/↓ или левый стик — выбор    ←/→ — изменить    A — открыть/применить    B — назад    LB — игры");
+        "Стики / крестовина — выбор и изменение    A — открыть/применить    B — назад    LB / START — игры");
     ImGui::EndChild();
 }
 
