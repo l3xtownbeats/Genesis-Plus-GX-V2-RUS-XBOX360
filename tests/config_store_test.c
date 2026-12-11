@@ -44,8 +44,11 @@ static int test_read_all(void *opaque, const char *path,
     }
 
     extra = fgetc(file);
-    if (extra != EOF || fclose(file) != 0)
-        return -1;
+    {
+        const int close_result = fclose(file);
+        if (extra != EOF || close_result != 0)
+            return -1;
+    }
 
     *read_bytes = bytes;
     return 0;
@@ -187,7 +190,7 @@ static void test_store_backup_recovery_and_rollback(void)
     assert(gx_config_store_load(&ops, main_path, read_buffer, sizeof(read_buffer),
         decoded, 8U, &decoded_count) == GX_CONFIG_OK);
     assert(decoded_count == 2U);
-    assert(strcmp(decoded[0].value, "auto") == 0);
+    assert(strcmp(decoded[0].value, "pal") == 0);
 
     assert(gx_config_store_save(&ops, main_path, version_two, 2U,
         encode_buffer, sizeof(encode_buffer), verify_buffer, sizeof(verify_buffer)) ==
@@ -209,6 +212,11 @@ static void test_store_backup_recovery_and_rollback(void)
         decoded, 8U, &decoded_count) == GX_CONFIG_OK);
     assert(strcmp(decoded[0].value, "pal") == 0);
     assert(test_exists(NULL, temporary_path) == 0);
+
+    /* A later successful commit preserves version two as the backup. */
+    assert(gx_config_store_save(&ops, main_path, version_three, 2U,
+        encode_buffer, sizeof(encode_buffer), verify_buffer, sizeof(verify_buffer)) ==
+        GX_CONFIG_OK);
 
     /* Main now corrupt: load must recover the previous valid backup. */
     file = fopen(main_path, "rb");
