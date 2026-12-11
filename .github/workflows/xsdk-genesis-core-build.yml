@@ -1,0 +1,71 @@
+name: Experimental Genesis Plus GX core build with xSDK
+
+on:
+  push:
+    paths:
+      - 'tools/build_genesis_core_xsdk.sh'
+      - '.github/workflows/xsdk-genesis-core-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-xdk-core:
+    name: Build Genesis core with the pinned xSDK ABI
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out this project
+        uses: actions/checkout@v4
+
+      - name: Install xSDK toolchain build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bison flex texinfo \
+            libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git
+
+      - name: Restore the pinned xSDK compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/xsdk-gcc
+          key: xsdk-gcc-${{ runner.os }}-gcc15.3-binutils2.47-newlib4.6-9e6de98
+
+      - name: Fetch pinned upstream source trees
+        run: |
+          mkdir -p build/deps
+          git clone --filter=blob:none https://github.com/xenosworks/xsdk.git build/deps/xsdk
+          git -C build/deps/xsdk checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+          git clone --filter=blob:none https://github.com/ekeeke/Genesis-Plus-GX.git build/deps/Genesis-Plus-GX
+          git -C build/deps/Genesis-Plus-GX checkout 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+
+      - name: Compile the static Genesis Plus GX core
+        env:
+          XSDK_SOURCE_DIR: ${{ github.workspace }}/build/deps/xsdk
+          GENESIS_SOURCE_DIR: ${{ github.workspace }}/build/deps/Genesis-Plus-GX
+          XSDK_PREFIX: ${{ github.home }}/xsdk-gcc
+          XSDK_WORK: ${{ runner.temp }}/xsdk-gcc-work
+          OUT_DIR: ${{ github.workspace }}/out/xsdk-genesis-core
+        run: |
+          bash tools/build_genesis_core_xsdk.sh
+          {
+            echo "## xSDK Genesis Plus GX core build"
+            echo
+            echo "- **Result:** static core archive built; not an XEX."
+            echo "- **Genesis Plus GX:** `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`"
+            echo "- **xSDK:** `9e6de98f6b5d737bce0fecd2864edae94bdd2637`"
+            echo "- **ABI:** `powerpc-xsdk-elf`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload core archive and build audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-plus-gx-xsdk-core
+          path: |
+            out/xsdk-genesis-core/
+            ${{ runner.temp }}/xsdk-gcc-work/logs/
+          if-no-files-found: warn
+          retention-days: 7
