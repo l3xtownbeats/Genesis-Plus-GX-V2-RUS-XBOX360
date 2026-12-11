@@ -91,14 +91,14 @@ static void test_root_categories_match_full_settings_tree(void)
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_ROOT);
     assert(strcmp(gx_settings_menu_page_title(
         gx_settings_menu_current_page(&menu)), "Настройки") == 0);
-    assert(gx_settings_menu_item_count(&menu) == 7U);
+    assert(gx_settings_menu_item_count(&menu) == 8U);
 
-    for (i = 0U; i < 7U; ++i) {
+    for (i = 0U; i < 8U; ++i) {
         assert(gx_settings_menu_get_item(&menu, i, &item));
         assert(item.kind == GX_SETTINGS_ITEM_SUBMENU);
         assert(item.enabled);
     }
-    assert(strcmp(item.label, "Система") == 0);
+    assert(strcmp(item.label, "Стиль меню") == 0);
     assert(gx_settings_menu_handle_input(
         &menu, GX_SETTINGS_INPUT_CONFIRM) == GX_SETTINGS_MENU_PAGE_CHANGED);
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_DISPLAY);
@@ -387,9 +387,45 @@ static void test_back_at_root_closes_menu_and_unavailable_host_disables_values(v
     assert(!gx_settings_menu_is_open(&menu));
 }
 
+static void test_menu_style_choices_update_live_frontend_preferences(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    gx_settings_menu_item_view item;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    g_change_calls = 0U;
+    init_menu(&menu, &host);
+
+    for (unsigned i = 0U; i < 7U; ++i)
+        assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+               GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_MENU_STYLE);
+    assert(gx_settings_menu_item_count(&menu) == 2U);
+    assert(gx_settings_menu_get_item(&menu, 0U, &item));
+    assert(strcmp(item.id, "menu.theme") == 0);
+    assert(item.value == 0);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.ui_theme == 1U);
+    assert(g_change_calls == 1U);
+    assert(gx_settings_menu_get_item(&menu, 1U, &item));
+    assert(strcmp(item.id, "menu.scale") == 0);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.ui_scale == 1U);
+}
+
 int main(void)
 {
     test_root_categories_match_full_settings_tree();
+    test_menu_style_choices_update_live_frontend_preferences();
     test_display_choice_updates_live_video_settings();
     test_graphics_toggle_changes_point_linear_and_quality_label();
     test_core_options_are_inserted_into_matching_categories();
