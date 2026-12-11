@@ -126,7 +126,25 @@ Workflow #4 дошёл до сборки pinned xSDK host tools и остано�
 
 Это build-only исправление host-side shader compiler utility, а не патч Genesis Plus GX runtime и не обход ABI-проверок.
 
-**Статус:** workflow #5 с этим patch выполняется. Пока он не завершится и не даст архив с manifest/SHA-256, Genesis core нельзя считать собранным.
+**Результат workflow #5 — SUCCESS (11 декабря 2026):**
+- Genesis Plus GX успешно скомпилирован pinned xSDK GCC 15.3.0 / `powerpc-xsdk-elf`.
+- Статический core archive: `genesis_plus_gx_xsdk.a`, **4,562,816 bytes**.
+- SHA-256 core archive: `24eb1974292e5fc72a33d94cb15c92a07052a6b201654678574af9b554e10f08`.
+- В архиве **71 object member**.
+- В `defined_symbols.txt` присутствуют основные libretro exports: `retro_api_version`, `retro_init`, `retro_load_game`, `retro_run`, `retro_set_environment`, video/audio/input callbacks, state serialization и memory access.
+- Actions artifact: `genesis-plus-gx-xsdk-core`, artifact ID `16555978613`, ZIP size **1,353,014 bytes**.
+- SHA-256 загруженного ZIP: `397ceb384a38dc2c2c3e321fb347038c87102c8a497e542d0c16a6352ab00562`.
+- Artifact содержит core archive, `build_manifest.txt`, `SHA256SUMS`, object member list, symbols и build logs. Внутренние SHA-256 сверены локально с файлами архива.
+
+Ссылки:
+- Workflow run #5: https://github.com/l3xtownbeats/Genesis-Plus-GX-V2-RUS-for-Xbox-360-FREEBOOT-RGH-/actions/runs/48844924568
+- Artifact скачивается из раздела Artifacts этого run.
+
+**Граница результата:** это настоящая статическая библиотека Genesis Plus GX, но не linked XEX. Линковка core + host, XEX packaging, Xenos video/audio integration и запуск на физической Xbox 360 ещё не пройдены.
+
+### 6.2 Следующая target-проверка — frontend xSDK compile smoke
+
+В `tools/build_genesis_core_xsdk.sh` добавлен следующий gate: тем же pinned target compiler, реальными xSDK headers и строгими `-Wall -Wextra -Wpedantic -Werror` отдельно компилируются все 17 portable frontend C-модулей. Это проверяет реальную совместимость input, storage, settings, launcher, menu model и libretro host с target compiler; compile-only smoke archive **не является линковкой XEX**. Для этого изменения запускается workflow #6.
 
 
 ## 7. Ограничения текущего статуса
