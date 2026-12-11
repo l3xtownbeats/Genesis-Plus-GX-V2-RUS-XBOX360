@@ -101,7 +101,21 @@
 7. Добавлять в production host уже проверенные input/config/catalog modules.
 8. Сохранить manifest, map/size reports и CI artifact для каждого экспериментального XEX.
 
-## 6. Ограничения текущего статуса
+## 6. Экспериментальная сборка core в GitHub Actions
+
+Добавлены воспроизводимые файлы проекта:
+
+- `tools/build_genesis_core_xsdk.sh` — проверяет точные upstream SHA, подготавливает xSDK toolchain, собирает SDK и затем компилирует Genesis Plus GX под `powerpc-xsdk-elf`.
+- `.github/workflows/xsdk-genesis-core-build.yml` — запускает сборку в Ubuntu runner, кэширует установленный toolchain и загружает архив/отчёты как Actions artifact.
+- Выходной файл: `out/xsdk-genesis-core/genesis_plus_gx_xsdk.a`.
+
+Для первого bring-up CHD временно отключён (`HAVE_CHD=0)); используется big-endian, 16-bit RGB565 и альтернативный software renderer. Источник core остаётся закреплённым на указанном commit. Значения и определения задаются явно в скрипте, без подмены upstream исходников.
+
+Важно: selector `platform=xenon` используется только для выбора upstream списка исходников и правила создания статического архива. Компилятор и архиватор подменяются на xSDK GCC/ar. Ни `__LIBXENON__`, ни объектные файлы Xenon/libxenon не используются. Это экспериментальная адаптация build recipe, которую нужно оценивать по фактическому логу target build.
+
+**Статус первого xSDK target-прогона на момент записи:** сборочный workflow создан и выполняется; результат компиляции Genesis core ещё не подтверждён. Не публиковать архив и не заявлять успешную target-сборку до появления реального artifact и SHA-256.
+
+## 7. Ограничения текущего статуса
 
 - Новый Genesis Plus GX core для xSDK пока не собран.
 - Интегрированный frontend/renderer/audio/video callback runtime пока не подтверждён.
