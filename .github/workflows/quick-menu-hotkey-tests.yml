@@ -9,6 +9,8 @@ on:
       - 'src/launcher/rom_catalog.*'
       - 'src/launcher/launcher_model.*'
       - 'src/settings/core_settings_model.*'
+      - 'src/settings/config_store.*'
+      - 'tests/config_store_test.c'
       - 'src/platform/libretro_core_options_adapter.*'
       - 'tests/**'
       - 'CMakeLists.txt'
