@@ -57,6 +57,47 @@ void gx_controller_map_to_libretro(const gx_xbox_pad_sample *sample,
     output->analog[1][1] = gx_invert_axis(sample->thumb_ry);
 }
 
+static int16_t gx_deadzone_axis(int16_t input, int32_t threshold)
+{
+    int32_t value = input;
+    int32_t magnitude = value < 0 ? -value : value;
+    int32_t scaled;
+    const int32_t range = 32767 - threshold;
+
+    if (magnitude <= threshold || range <= 0)
+        return 0;
+
+    if (magnitude > 32767)
+        magnitude = 32767;
+
+    scaled = ((magnitude - threshold) * 32767 + range / 2) / range;
+    if (scaled > 32767)
+        scaled = 32767;
+
+    return (int16_t)(value < 0 ? -scaled : scaled);
+}
+
+void gx_controller_apply_deadzone(gx_libretro_pad_state *state,
+                                  unsigned deadzone_percent)
+{
+    int32_t threshold;
+    unsigned stick;
+    unsigned axis;
+
+    if (state == NULL || !state->connected || deadzone_percent == 0U)
+        return;
+
+    if (deadzone_percent > 50U)
+        deadzone_percent = 50U;
+
+    threshold = (32767 * (int32_t)deadzone_percent) / 100;
+    for (stick = 0U; stick < 2U; ++stick) {
+        for (axis = 0U; axis < 2U; ++axis)
+            state->analog[stick][axis] =
+                gx_deadzone_axis(state->analog[stick][axis], threshold);
+    }
+}
+
 bool gx_controller_libretro_button(const gx_libretro_pad_state *state,
                                    unsigned libretro_button_id)
 {
