@@ -20,6 +20,7 @@ if(GX_BUILD_HOST_TESTS)
 
     add_library(gx_rom_extension_filter STATIC
         src/launcher/rom_extension_filter.c
+        src/launcher/rom_catalog.c
     )
     target_include_directories(gx_rom_extension_filter PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/launcher"
@@ -45,6 +46,9 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(rom_extension_filter_test tests/rom_extension_filter_test.c)
     target_link_libraries(rom_extension_filter_test PRIVATE gx_rom_extension_filter)
 
+    add_executable(rom_catalog_test tests/rom_catalog_test.c)
+    target_link_libraries(rom_catalog_test PRIVATE gx_rom_extension_filter)
+
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(quick_menu_hotkey_test PRIVATE
             -Wall -Wextra -Wpedantic -Werror
@@ -52,8 +56,12 @@ if(GX_BUILD_HOST_TESTS)
         target_compile_options(rom_extension_filter_test PRIVATE
             -Wall -Wextra -Wpedantic -Werror
         )
+        target_compile_options(rom_catalog_test PRIVATE
+            -Wall -Wextra -Wpedantic -Werror
+        )
     endif()
 
     add_test(NAME quick_menu_hotkey_state_machine COMMAND quick_menu_hotkey_test)
     add_test(NAME rom_extension_filter COMMAND rom_extension_filter_test)
+    add_test(NAME rom_catalog_scan COMMAND rom_catalog_test)
 endif()
