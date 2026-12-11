@@ -13,11 +13,11 @@ static void test_only_pixel_perfect_profile_is_visible(void)
     assert(profile != NULL);
     assert(profile == gx_shader_quality_profile_default());
     assert(strcmp(profile->id, "pixel_perfect") == 0);
-    assert(strcmp(profile->shader_path, "media/shaders/stock.cg") == 0);
+    assert(profile->shader_path == NULL);
     assert(profile->filter == GX_SHADER_FILTER_NEAREST);
     assert(!profile->video_smooth);
     assert(profile->preserve_core_aspect_ratio);
-    assert(profile->pass_count == 1U);
+    assert(profile->pass_count == 0U);
     assert(profile->lut_count == 0U);
     assert(!profile->requires_fbo);
     assert(gx_shader_quality_profile_at(1U) == NULL);
@@ -57,12 +57,12 @@ static void test_unvalidated_and_softening_effects_are_hidden(void)
         assert(!gx_shader_quality_shader_path_approved(hidden_paths[i]));
 }
 
-static void test_exact_stock_path_is_the_only_approved_path(void)
+static void test_external_shader_paths_are_not_approved_without_assets(void)
 {
     assert(gx_shader_quality_profile_find("pixel_perfect") != NULL);
     assert(gx_shader_quality_profile_find(NULL) == NULL);
     assert(gx_shader_quality_profile_find("Pixel_Perfect") == NULL);
-    assert(gx_shader_quality_shader_path_approved("media/shaders/stock.cg"));
+    assert(!gx_shader_quality_shader_path_approved("media/shaders/stock.cg"));
     assert(!gx_shader_quality_shader_path_approved("stock.cg"));
     assert(!gx_shader_quality_shader_path_approved(NULL));
 }
@@ -71,7 +71,7 @@ int main(void)
 {
     test_only_pixel_perfect_profile_is_visible();
     test_unvalidated_and_softening_effects_are_hidden();
-    test_exact_stock_path_is_the_only_approved_path();
-    puts("PASS: Xbox 360 maximum-clarity shader policy tests");
+    test_external_shader_paths_are_not_approved_without_assets();
+    puts("PASS: Xbox 360 renderer-native pixel-perfect policy tests");
     return 0;
 }
