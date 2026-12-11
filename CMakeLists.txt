@@ -199,6 +199,31 @@ if(GX_BUILD_HOST_TESTS)
 
         add_test(NAME settings_menu_model COMMAND settings_menu_test)
 
+        # Stable bridge between live host settings and the CRC/backup config codec.
+        add_library(gx_frontend_settings_codec STATIC
+            src/settings/frontend_settings_codec.c)
+        target_include_directories(gx_frontend_settings_codec PUBLIC
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+        target_link_libraries(gx_frontend_settings_codec PUBLIC
+            gx_libretro_host gx_config_store)
+        set_target_properties(gx_frontend_settings_codec PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(frontend_settings_codec_test
+            tests/frontend_settings_codec_test.c)
+        target_link_libraries(frontend_settings_codec_test
+            PRIVATE gx_frontend_settings_codec)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_frontend_settings_codec PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(frontend_settings_codec_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME frontend_settings_codec
+                 COMMAND frontend_settings_codec_test)
+
         # Bind the statically linked Genesis Plus GX libretro entry points into
         # the host API table; this is the production bridge used by the XEX.
         add_library(gx_libretro_static_core_bindings STATIC
