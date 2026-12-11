@@ -8,6 +8,7 @@
 #include <libretro.h>
 
 #include "libretro_core_options_adapter.h"
+#include "video_settings.h"
 #include "xsdk_input.h"
 
 #ifdef __cplusplus
@@ -63,6 +64,7 @@ typedef struct gx_libretro_host {
     gx_libretro_host_io io;
     gx_libretro_core_options_adapter options;
     gx_xsdk_input input;
+    gx_video_settings video_settings;
 
     struct retro_system_info system_info;
     struct retro_system_av_info av_info;
@@ -125,6 +127,12 @@ gx_core_settings_status gx_libretro_host_import_option_overrides(
     size_t override_count,
     gx_core_settings_import_report *report);
 const gx_xsdk_input *gx_libretro_host_get_input(const gx_libretro_host *host);
+const gx_video_settings *gx_libretro_host_get_video_settings(
+    const gx_libretro_host *host);
+bool gx_libretro_host_set_video_aspect(gx_libretro_host *host,
+                                       gx_video_aspect_mode aspect);
+bool gx_libretro_host_set_video_smoothing(gx_libretro_host *host,
+                                          bool enabled);
 
 #ifdef __cplusplus
 }
