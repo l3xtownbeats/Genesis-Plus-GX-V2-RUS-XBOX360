@@ -74,6 +74,21 @@ static void test_disconnect_clears_state(void)
     assert(state.analog[1][1] == 0);
 }
 
+static void test_analogue_y_saturation(void)
+{
+    gx_xbox_pad_sample pad;
+    gx_libretro_pad_state state;
+
+    memset(&pad, 0, sizeof(pad));
+    pad.connected = true;
+    pad.thumb_ly = INT16_MIN;
+    pad.thumb_ry = INT16_MAX;
+
+    gx_controller_map_to_libretro(&pad, &state);
+    assert(state.analog[0][1] == INT16_MAX);
+    assert(state.analog[1][1] == INT16_MIN);
+}
+
 static void test_triggers_and_shoulders(void)
 {
     gx_xbox_pad_sample pad;
@@ -98,6 +113,7 @@ int main(void)
     test_p1_and_p2_are_independent();
     test_mode_start_and_hotkey_buttons();
     test_disconnect_clears_state();
+    test_analogue_y_saturation();
     test_triggers_and_shoulders();
     puts("PASS: dual-controller mapping tests");
     return 0;
