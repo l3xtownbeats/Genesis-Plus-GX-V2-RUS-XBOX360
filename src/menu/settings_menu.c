@@ -7,6 +7,14 @@ static const char *const gx_aspect_labels[] = {
     "4:3 — Оригинал",
     "16:9 — Широкий экран"
 };
+static const char *const gx_theme_values[] = { "noir", "midnight", "emerald" };
+static const char *const gx_theme_labels[] = {
+    "NOIR / CHAMPAGNE", "MIDNIGHT / BLUE", "GRAPHITE / EMERALD"
+};
+static const char *const gx_scale_values[] = { "standard", "compact", "large" };
+static const char *const gx_scale_labels[] = {
+    "Стандартный", "Компактный", "Крупный"
+};
 
 typedef struct gx_static_menu_item {
     gx_settings_item_kind kind;
@@ -30,7 +38,9 @@ static const gx_static_menu_item gx_root_items[] = {
     { GX_SETTINGS_ITEM_SUBMENU, "settings.game_saves", "Игра и сохранения",
       "Регион системы, эмулируемое оборудование и параметры совместимости.", GX_SETTINGS_PAGE_GAME_SAVES },
     { GX_SETTINGS_ITEM_SUBMENU, "settings.system", "Система",
-      "Восстановление стандартных параметров и системные действия.", GX_SETTINGS_PAGE_SYSTEM }
+      "Восстановление стандартных параметров и системные действия.", GX_SETTINGS_PAGE_SYSTEM },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.menu_style", "Стиль меню",
+      "Оформление оболочки: цветовая тема и масштаб интерфейса. Не меняет изображение игры.", GX_SETTINGS_PAGE_MENU_STYLE }
 };
 
 static const gx_static_menu_item gx_display_items[] = {
@@ -78,6 +88,13 @@ static const gx_static_menu_item gx_game_items[] = {
       GX_SETTINGS_PAGE_ROOT }
 };
 
+static const gx_static_menu_item gx_menu_style_items[] = {
+    { GX_SETTINGS_ITEM_CHOICE, "menu.theme", "Цветовая тема",
+      "Меняет палитру окон, кнопок, выделения и акцентов интерфейса. Изображение эмулируемой игры не затрагивается.", GX_SETTINGS_PAGE_ROOT },
+    { GX_SETTINGS_ITEM_CHOICE, "menu.scale", "Масштаб интерфейса",
+      "Меняет размер элементов и текста оболочки. Стандартный режим рассчитан на экран 720p.", GX_SETTINGS_PAGE_ROOT }
+};
+
 static const gx_static_menu_item gx_system_items[] = {
     { GX_SETTINGS_ITEM_ACTION, "system.video_defaults", "Сбросить настройки изображения",
       "Вернуть 4:3 и отключить сглаживание текстур (Point/Nearest).",
@@ -101,6 +118,7 @@ static const char *gx_page_title(gx_settings_page_id page)
     case GX_SETTINGS_PAGE_CONTROLS: return "Управление";
     case GX_SETTINGS_PAGE_GAME_SAVES: return "Игра и сохранения";
     case GX_SETTINGS_PAGE_SYSTEM: return "Система";
+    case GX_SETTINGS_PAGE_MENU_STYLE: return "Стиль меню";
     default: return "Настройки";
     }
 }
@@ -141,6 +159,9 @@ static const gx_static_menu_item *gx_static_items(
     case GX_SETTINGS_PAGE_SYSTEM:
         *count = sizeof(gx_system_items) / sizeof(gx_system_items[0]);
         return gx_system_items;
+    case GX_SETTINGS_PAGE_MENU_STYLE:
+        *count = sizeof(gx_menu_style_items) / sizeof(gx_menu_style_items[0]);
+        return gx_menu_style_items;
     default:
         *count = 0U;
         return NULL;
@@ -401,6 +422,26 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             return true;
         }
 
+        if (strcmp(source->id, "menu.theme") == 0) {
+            item->choice_values = gx_theme_values;
+            item->choice_labels = gx_theme_labels;
+            item->choice_count = 3U;
+            item->value = (int)menu->host->ui_theme;
+            item->value_text = gx_theme_labels[item->value <= 2 ? item->value : 0];
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
+        if (strcmp(source->id, "menu.scale") == 0) {
+            item->choice_values = gx_scale_values;
+            item->choice_labels = gx_scale_labels;
+            item->choice_count = 3U;
+            item->value = (int)menu->host->ui_scale;
+            item->value_text = gx_scale_labels[item->value <= 2 ? item->value : 0];
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
         if (strcmp(source->id, "controls.deadzone") == 0) {
             item->minimum = 0;
             item->maximum = 50;
@@ -576,6 +617,18 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
             gx_mark_changed(menu);
             return GX_SETTINGS_MENU_VALUE_CHANGED;
         }
+    }
+
+    if (strcmp(item.id, "menu.theme") == 0) {
+        menu->host->ui_theme = (unsigned)((item.value + (direction < 0 ? 2 : 1)) % 3);
+        gx_mark_changed(menu);
+        return GX_SETTINGS_MENU_VALUE_CHANGED;
+    }
+
+    if (strcmp(item.id, "menu.scale") == 0) {
+        menu->host->ui_scale = (unsigned)((item.value + (direction < 0 ? 2 : 1)) % 3);
+        gx_mark_changed(menu);
+        return GX_SETTINGS_MENU_VALUE_CHANGED;
     }
 
     if (item.kind == GX_SETTINGS_ITEM_SLIDER &&
