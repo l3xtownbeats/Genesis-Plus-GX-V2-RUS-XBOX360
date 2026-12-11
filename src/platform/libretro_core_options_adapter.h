@@ -13,7 +13,8 @@ extern "C" {
 #endif
 
 enum {
-    GX_LIBRETRO_MAX_SETTINGS = 128
+    GX_LIBRETRO_MAX_SETTINGS = 128,
+    GX_LIBRETRO_MAX_CATEGORIES = 32
 };
 
 typedef struct gx_libretro_core_options_adapter {
@@ -21,7 +22,8 @@ typedef struct gx_libretro_core_options_adapter {
     gx_core_setting_state states[GX_LIBRETRO_MAX_SETTINGS];
     const char *value_text[GX_LIBRETRO_MAX_SETTINGS][RETRO_NUM_CORE_OPTION_VALUES_MAX];
     const char *value_labels[GX_LIBRETRO_MAX_SETTINGS][RETRO_NUM_CORE_OPTION_VALUES_MAX];
-    struct retro_core_option_v2_category *categories;
+    const struct retro_core_option_v2_category *categories;
+    const struct retro_core_option_v2_category *default_categories;
     gx_core_settings_model model;
     size_t option_count;
     bool ready;
