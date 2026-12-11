@@ -358,6 +358,7 @@ static void test_host_callbacks_gameplay_and_options(void)
     gx_core_setting_override overrides[8];
     bool truncated = false;
     size_t override_count;
+    const gx_video_settings *video_settings;
 
     reset_fake_core();
     memset(&io, 0, sizeof(io));
@@ -379,6 +380,24 @@ static void test_host_callbacks_gameplay_and_options(void)
     assert(host.system_info.need_fullpath);
     assert(host.av_info.geometry.base_width == 320U);
     assert(host.pixel_format == RETRO_PIXEL_FORMAT_RGB565);
+
+    /* In-game video settings are live host state, separate from the core. */
+    video_settings = gx_libretro_host_get_video_settings(&host);
+    assert(video_settings != NULL);
+    assert(video_settings->aspect == GX_VIDEO_ASPECT_4_3);
+    assert(!video_settings->smoothing_enabled);
+    assert(gx_video_settings_get_sampler_filter(video_settings) ==
+           GX_VIDEO_SAMPLER_POINT);
+    assert(gx_libretro_host_set_video_aspect(
+        &host, GX_VIDEO_ASPECT_16_9));
+    assert(gx_libretro_host_set_video_smoothing(&host, true));
+    video_settings = gx_libretro_host_get_video_settings(&host);
+    assert(video_settings->aspect == GX_VIDEO_ASPECT_16_9);
+    assert(video_settings->smoothing_enabled);
+    assert(gx_video_settings_get_sampler_filter(video_settings) ==
+           GX_VIDEO_SAMPLER_LINEAR);
+    assert(gx_libretro_host_set_video_smoothing(&host, false));
+    assert(gx_libretro_host_set_video_aspect(&host, GX_VIDEO_ASPECT_4_3));
 
     g_log(RETRO_LOG_INFO, "host test log %u", 7U);
     assert(g_log_calls == 1U);
