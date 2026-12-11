@@ -137,9 +137,11 @@ static void fake_set_environment(retro_environment_t callback)
     assert(language == RETRO_LANGUAGE_ENGLISH);
     assert(g_environment(RETRO_ENVIRONMENT_GET_INPUT_BITMASKS, &input_bitmasks));
     assert(input_bitmasks);
-    assert(g_environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log_callback));
-    g_log = log_callback.log;
-    assert(g_log != NULL);
+    g_log = NULL;
+    if (g_environment(RETRO_ENVIRONMENT_GET_LOG_INTERFACE, &log_callback)) {
+        g_log = log_callback.log;
+        assert(g_log != NULL);
+    }
     g_video_format = format;
 }
 
