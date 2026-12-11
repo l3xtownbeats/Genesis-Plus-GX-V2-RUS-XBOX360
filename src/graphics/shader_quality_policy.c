@@ -2,17 +2,15 @@
 
 #include <string.h>
 
-#define GX_SHADER_STOCK_PATH "media/shaders/stock.cg"
-
 static const gx_shader_quality_profile gx_approved_profiles[] = {
     {
         "pixel_perfect",
         "Pixel Perfect — максимальная чёткость",
-        GX_SHADER_STOCK_PATH,
+        NULL,
         GX_SHADER_FILTER_NEAREST,
         false,
         true,
-        1U,
+        0U,
         0U,
         false
     }
@@ -60,7 +58,8 @@ bool gx_shader_quality_shader_path_approved(const char *shader_path)
         return false;
 
     for (i = 0U; i < gx_shader_quality_profile_count(); ++i) {
-        if (strcmp(gx_approved_profiles[i].shader_path, shader_path) == 0)
+        if (gx_approved_profiles[i].shader_path != NULL &&
+            strcmp(gx_approved_profiles[i].shader_path, shader_path) == 0)
             return true;
     }
 
