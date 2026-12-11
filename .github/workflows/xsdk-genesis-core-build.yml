@@ -3,6 +3,7 @@ name: Experimental Genesis Plus GX core build with xSDK
 on:
   push:
     paths:
+      - 'src/**'
       - 'tools/build_genesis_core_xsdk.sh'
       - '.github/workflows/xsdk-genesis-core-build.yml'
   workflow_dispatch:
