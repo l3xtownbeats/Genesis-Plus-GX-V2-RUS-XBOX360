@@ -69,3 +69,83 @@ jobs:
             ${{ runner.temp }}/xsdk-gcc-work/logs/
           if-no-files-found: warn
           retention-days: 7
+
+  build-xbox360-xex:
+    name: Build native Xbox 360 XEX
+    runs-on: ubuntu-22.04
+    needs: build-xdk-core
+    steps:
+      - name: Checkout frontend repository
+        uses: actions/checkout@v4
+
+      - name: Install CMake and Ninja
+        run: |
+          python3 -m pip install --user cmake ninja
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Download pinned Genesis Plus GX xSDK core
+        uses: actions/download-artifact@v4
+        with:
+          name: genesis-plus-gx-xsdk-core
+          path: build/artifacts
+
+      - name: Clone pinned xSDK
+        run: |
+          mkdir -p build/deps
+          git clone https://github.com/xenosworks/xsdk.git build/deps/xsdk
+          git -C build/deps/xsdk checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+          make -C build/deps/xsdk -j2
+
+      - name: Clone matching core headers and ImGui backend
+        run: |
+          git clone https://github.com/ekeeke/Genesis-Plus-GX.git build/deps/genesis-plus-gx
+          git -C build/deps/genesis-plus-gx checkout 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+          git clone https://github.com/xenosworks/imgui-xenon.git build/deps/imgui-xenon
+          git -C build/deps/imgui-xenon checkout 66f7e0330c9ad5bf252592f0b2c7c462becd1690
+
+      - name: Locate and verify static Genesis core archive
+        id: core
+        run: |
+          CORE_ARCHIVE="$(find build/artifacts -type f -name 'genesis_plus_gx_xsdk.a' -print -quit)"
+          test -n "$CORE_ARCHIVE"
+          test -s "$CORE_ARCHIVE"
+          echo "archive=$CORE_ARCHIVE" >> "$GITHUB_OUTPUT"
+          sha256sum "$CORE_ARCHIVE"
+
+      - name: Configure native XEX target
+        run: |
+          cmake -S src/xbox360 -B build/xbox360 -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/build/deps/xsdk/cmake/xsdk.cmake" \
+            -DXSDK_ROOT="$PWD/build/deps/xsdk" \
+            -DGENESIS_SOURCE_DIR="$PWD/build/deps/genesis-plus-gx" \
+            -DGENESIS_CORE_ARCHIVE="$PWD/${{ steps.core.outputs.archive }}" \
+            -DIMGUI_DIR="$PWD/build/deps/imgui-xenon"
+
+      - name: Build native XEX
+        run: cmake --build build/xbox360 --parallel 2
+
+      - name: Verify XEX and create manifest
+        run: |
+          XEX="$(find build/xbox360 -type f -name '*.xex' -print -quit)"
+          test -n "$XEX"
+          test -s "$XEX"
+          mkdir -p out/xbox360-xex
+          cp "$XEX" out/xbox360-xex/
+          sha256sum out/xbox360-xex/*.xex > out/xbox360-xex/SHA256SUMS.txt
+          {
+            echo "xex_path=$XEX"
+            echo "xex_size_bytes=$(stat -c '%s' "$XEX")"
+            echo "xex_sha256=$(sha256sum "$XEX" | cut -d' ' -f1)"
+            echo "genesis_core_sha256=$(sha256sum "${{ steps.core.outputs.archive }}" | cut -d' ' -f1)"
+            echo "xsdk_commit=9e6de98f6b5d737bce0fecd2864edae94bdd2637"
+            echo "genesis_plus_gx_commit=2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0"
+            echo "imgui_xenon_commit=66f7e0330c9ad5bf252592f0b2c7c462becd1690"
+          } > out/xbox360-xex/BUILD_MANIFEST.txt
+
+      - name: Upload native Xbox 360 XEX
+        uses: actions/upload-artifact@v4
+        with:
+          name: genesis-plus-gx-xbox360-xex
+          path: out/xbox360-xex/
+          if-no-files-found: error
+          retention-days: 30
