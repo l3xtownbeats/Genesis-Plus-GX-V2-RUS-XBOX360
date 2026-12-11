@@ -66,8 +66,11 @@ gx_config_status gx_frontend_settings_codec_collect(
         (core_workspace_capacity > 0U && core_workspace == NULL) ||
         (core_key_capacity > 0U && core_key_storage == NULL))
         return GX_CONFIG_INVALID_ARGUMENT;
-    if (pair_capacity < GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT)
+    if (pair_capacity < GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT) {
+        if (report != NULL)
+            report->truncated = true;
         return GX_CONFIG_BUFFER_TOO_SMALL;
+    }
 
     video = gx_libretro_host_get_video_settings(host);
     if (video == NULL)
