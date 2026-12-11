@@ -15,6 +15,9 @@
 extern "C" {
 #endif
 
+#define GX_LIBRETRO_PIXEL_FORMAT_BIT(format) \
+    (UINT32_C(1) << (unsigned)(format))
+
 typedef struct gx_libretro_core_api {
     void (*set_environment)(retro_environment_t callback);
     void (*set_video_refresh)(retro_video_refresh_t callback);
@@ -37,11 +40,14 @@ typedef struct gx_libretro_host_io {
     const char *system_directory;
     const char *save_directory;
     unsigned language;
+    uint32_t supported_pixel_formats;
+    bool can_duplicate_video_frame;
 
     void (*video_frame)(void *context, const void *data,
                         unsigned width, unsigned height, size_t pitch,
                         enum retro_pixel_format format);
-    size_t (*audio_frames)(void *context, const int16_t *samples, size_t frames);
+    size_t (*audio_frames)(void *context, const int16_t *samples,
+                           size_t frames, double sample_rate);
     void (*message)(void *context, const char *text, unsigned duration_frames);
     void (*log_message)(void *context, enum retro_log_level level,
                         const char *text);
@@ -56,7 +62,8 @@ typedef enum gx_libretro_host_status {
     GX_LIBRETRO_HOST_NOT_INITIALIZED = -2,
     GX_LIBRETRO_HOST_ALREADY_LOADED = -3,
     GX_LIBRETRO_HOST_NO_GAME = -4,
-    GX_LIBRETRO_HOST_CORE_FAILURE = -5
+    GX_LIBRETRO_HOST_CORE_FAILURE = -5,
+    GX_LIBRETRO_HOST_UNSUPPORTED_CONTENT = -6
 } gx_libretro_host_status;
 
 typedef struct gx_libretro_host {
@@ -74,6 +81,7 @@ typedef struct gx_libretro_host {
     bool game_loaded;
     bool frame_active;
     bool frame_input_sampled;
+    bool av_info_notification_pending;
 } gx_libretro_host;
 
 /*
