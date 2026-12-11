@@ -25,12 +25,12 @@ Host принимает таблицу стандартных libretro entry poi
 - GET_VARIABLE и GET_VARIABLE_UPDATE;
 - GET_SYSTEM_DIRECTORY и GET_SAVE_DIRECTORY;
 - GET_LANGUAGE;
-- SET_PIXEL_FORMAT для 0RGB1555, RGB565 и XRGB8888;
-- GET_CAN_DUPE;
+- SET_PIXEL_FORMAT для возможностей, явно заявленных platform IO (по умолчанию безопасный 0RGB1555/RGB565, XRGB8888 выключен);
+- GET_CAN_DUPE только когда video sink явно поддерживает повтор предыдущего кадра;
 - GET_INPUT_BITMASKS;
 - GET_LOG_INTERFACE;
 - SET_MESSAGE;
-- SET_GEOMETRY и SET_SYSTEM_AV_INFO;
+- SET_GEOMETRY и SET_SYSTEM_AV_INFO; уведомление AV sink выполняется на границе кадра, а текущая sample rate передаётся аудиосинку;
 - SET_CONTROLLER_INFO и SET_INPUT_DESCRIPTORS (описания принимаются; навигация обрабатывается host UI).
 
 Неизвестные environment commands возвращают false. Это намеренно: не объявлять неподдерживаемый VFS, rumble, hardware rendering или другие интерфейсы как реализованные.
@@ -49,12 +49,16 @@ Host вручную вызывает парный XSDK poll перед retro_run
 
 ## Видео и звук
 
-Callbacks передают данные в platform sinks:
-- video: pointer, width, height, pitch и текущий libretro pixel format;
-- audio: interleaved stereo PCM, frames count;
+Callbacks передают данные в обязательные platform sinks:
+- video: pointer, width, height, pitch и текущий libretro pixel format; duplicate frame принимается только при can_duplicate_video_frame=true;
+- audio: interleaved stereo PCM, frames count и текущая sample rate;
 - logging и core message — в host UI/log layer.
 
-Сам Xenos GPU presenter и аппаратный аудиодрайвер остаются платформенными модулями. Этот host bridge их не подменяет.
+Host отклоняет инициализацию без video/audio sink, чтобы не запускать эмуляцию с гарантированно пустым экраном или звуком. Сам Xenos GPU presenter и аппаратный аудиодрайвер остаются платформенными модулями. Этот host bridge их не подменяет.
+
+ROM path проверяется по valid_extensions, возвращённому реальным core. Архивы zip/7z не принимаются автоматически: нужен поддерживаемый формат, сообщённый ядром.
+
+Буфер параметров ограничен под закреплённый Genesis Plus GX: 64 определения, до 48 значений на опцию (upstream: 60 опций, максимум 41 вариант). Это сокращает память settings adapter; превышение лимита приводит к отказу регистрации, а не тихому обрезанию списка. Сам host с таблицами настроек размещать в статической/heap памяти, не на малом title stack.
 
 ## Статус
 
