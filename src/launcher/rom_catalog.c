@@ -235,6 +235,7 @@ static void gx_scan_directory(struct gx_rom_scan_context *context,
                 name = backslash;
             name = name != NULL ? name + 1 : child_path;
 
+            memset(entry, 0, sizeof(*entry));
             name_length = strlen(name);
             path_length = strlen(child_path);
             if (name_length >= sizeof(entry->name) ||
