@@ -11,7 +11,7 @@ static const struct retro_core_option_v2_definition *gx_find_definition(
     if (options == NULL || options->definitions == NULL || key == NULL)
         return NULL;
 
-    for (i = 0U; i <= GX_LIBRETRO_MAX_SETTINGS; ++i) {
+    for (i = 0U; i < GX_LIBRETRO_MAX_SETTINGS; ++i) {
         const struct retro_core_option_v2_definition *definition =
             &options->definitions[i];
 
@@ -55,33 +55,40 @@ static size_t gx_copy_option_values(
     const struct retro_core_option_value *default_values;
     size_t count = 0U;
     size_t i;
+    bool terminated = false;
 
     selected_values = selected != NULL ? selected->values : NULL;
     default_values = defaults != NULL ? defaults->values : NULL;
 
-    for (i = 0U; i < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++i) {
-        const char *value = NULL;
-        const char *label = NULL;
+    for (i = 0U;
+         i < GX_LIBRETRO_MAX_OPTION_VALUES &&
+         i < RETRO_NUM_CORE_OPTION_VALUES_MAX;
+         ++i) {
+        const char *value;
+        const char *label;
         size_t j;
 
-        if (selected_values != NULL && selected_values[i].value != NULL) {
-            value = selected_values[i].value;
-            label = selected_values[i].label;
-        } else if (count == 0U && default_values != NULL &&
-                   default_values[0].value != NULL) {
-            /* A localized option with an empty value list falls back to US. */
-            selected_values = default_values;
-            value = selected_values[i].value;
-            label = selected_values[i].label;
-        } else {
+        if (selected_values == NULL || selected_values[i].value == NULL) {
+            /* The local table may omit an option's value list entirely. */
+            if (count == 0U && selected_values != default_values &&
+                default_values != NULL && default_values[0].value != NULL) {
+                selected_values = default_values;
+                i = (size_t)-1;
+                continue;
+            }
+
+            terminated = true;
             break;
         }
 
-        if (value == NULL)
-            break;
+        value = selected_values[i].value;
+        label = selected_values[i].label;
 
         if (label == NULL && default_values != NULL) {
-            for (j = 0U; j < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++j) {
+            for (j = 0U;
+                 j < GX_LIBRETRO_MAX_OPTION_VALUES &&
+                 j < RETRO_NUM_CORE_OPTION_VALUES_MAX;
+                 ++j) {
                 if (default_values[j].value == NULL)
                     break;
                 if (strcmp(default_values[j].value, value) == 0) {
@@ -94,12 +101,10 @@ static size_t gx_copy_option_values(
         adapter->value_text[index][count] = value;
         adapter->value_labels[index][count] = label;
         ++count;
-
-        if (count >= RETRO_NUM_CORE_OPTION_VALUES_MAX)
-            break;
     }
 
-    return count;
+    /* Never silently truncate an option whose legal values exceed our bound. */
+    return terminated ? count : 0U;
 }
 
 static bool gx_bind_selected_and_defaults(
