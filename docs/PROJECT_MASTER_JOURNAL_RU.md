@@ -589,9 +589,10 @@ Xenia smoke test и статический анализ — предварите
 - Переносимый автомат Quick Menu: мгновенное L3+R3, edge-trigger, latch, повторное вооружение после полного отпускания и блокирование утечки сочетания в core.
 - Контроллерное отображение Xbox pad → libretro, с раздельными портами P1/P2.
 - XSDK input adapter: один XAM poll каждого user slot за кадр, общий P1 snapshot для хоткея, чтение состояния core из кэша.
-- ROM extension filter, ограниченный рекурсивный каталог ROM и launcher model с сортировкой, поиском, недавними, избранным и сохранением выбора в модели.
+- ROM extension filter, ограниченный рекурсивный каталог ROM и launcher model с сортировкой, поиском, недавними, избранным и сохранением выбора в модели. ROM scanner не читает содержимое ROM; различает конец каталога и ошибки `readdir/closedir`, а при path/I/O ошибках отдаёт `GX_ROM_SCAN_PARTIAL`, не изображая неполный каталог полным.
 - Модель настроек ядра и безопасный config store с backup/restore.
 - Frontend settings codec `src/settings/frontend_settings_codec.h/.c`: сериализация 4:3/16:9, сглаживания, мёртвой зоны и Core Options overrides в проверяемые config pairs; восстановление только допустимых значений с отчётом по неизвестным/некорректным ключам.
+- XSDK POSIX/FATX storage adapter `src/platform/xsdk_storage.h/.c`: `stat/fopen/fread/fwrite/fflush/fsync/fileno/fclose/rename/unlink` подключены к `gx_config_file_ops`; тестовый сценарий выполняет config save/load через этот же адаптер. Поток записи закрывает файл до rename.
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
 - Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
@@ -604,10 +605,11 @@ Xenia smoke test и статический анализ — предварите
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #189 для commit `5c056ce449a1a26ea526da5ad5000d394bc96620` завершился **success**:
+Последний подтверждённый host CI run #195 для commit `8a2184e698b9422eb7b09c0f1978599b9d7e3b6b` завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **15/15 тестов**, включая Settings menu model, frontend settings codec round-trip, config store backup/rollback, video settings, deadzone для P1/P2, libretro host bridge и static core API bindings.
+- CTest прошёл полностью: **16/16 тестов**, включая XSDK storage adapter, config-store integration, Settings menu model, frontend settings codec round-trip, backup/rollback, video settings, deadzone P1/P2, host bridge и static core API bindings.
+- Новый commit `e822664b021602a577bc2a007a71a232bca90588` дополнительно ужесточает обработку ошибок `readdir/closedir`; его отдельный CI run #196 ожидает завершения.
 
 В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, deadzone и кэширование, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
 
@@ -635,7 +637,7 @@ Xenia smoke test и статический анализ — предварите
 - System → восстановить видео-дефолты и сбросить core options.
 - Настройки сохраняются/восстанавливаются через `frontend_settings_codec` и существующий CRC/backup `config_store`: значения сериализуются в versioned pairs; неизвестные ключи и испорченные значения пропускаются, остальные применяются.
 
-**Граница реализации:** это проверяемая модель данных, навигации и сериализации настроек. Файловые callbacks для FATX/XSDK, автосохранение из production menu controller и полноценная графическая отрисовка страниц в NOIR / CHAMPAGNE renderer ещё не подключены к новому XEX.
+**Граница реализации:** это проверяемая модель данных, навигации, сериализации и XSDK POSIX/FATX storage adapter. Автосохранение из production menu controller, вызов восстановления при старте нового XEX и полноценная графическая отрисовка страниц в NOIR / CHAMPAGNE renderer ещё не подключены.
 
 ### 13.3 Target build — текущая точка
 
