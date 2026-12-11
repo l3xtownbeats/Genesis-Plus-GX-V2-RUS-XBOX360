@@ -320,6 +320,7 @@ static void handle_settings_input(const INPUT_STATE &physical,
             ++g_settings_repeat_frames;
         } else if (((g_settings_repeat_frames - 18U) % 5U) == 0U) {
             result = gx_settings_menu_handle_input(&g_settings_menu, navigation);
+            ++g_settings_repeat_frames;
         } else {
             ++g_settings_repeat_frames;
         }
