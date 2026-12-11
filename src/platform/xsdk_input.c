@@ -61,7 +61,8 @@ unsigned gx_xsdk_input_get_deadzone(const gx_xsdk_input *input)
     return input != NULL ? input->deadzone_percent : 0U;
 }
 
-gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input)
+static gx_quick_menu_event gx_xsdk_input_poll_internal(
+    gx_xsdk_input *input, bool enable_quick_menu)
 {
     gx_quick_menu_event event = GX_QUICK_MENU_EVENT_NONE;
     unsigned slot;
@@ -84,10 +85,12 @@ gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input)
     gx_controller_apply_deadzone(&input->port[0], input->deadzone_percent);
     gx_controller_apply_deadzone(&input->port[1], input->deadzone_percent);
 
-    event = gx_quick_menu_hotkey_update(
-        &input->quick_menu,
-        input->sample[0].left_thumb,
-        input->sample[0].right_thumb);
+    if (enable_quick_menu) {
+        event = gx_quick_menu_hotkey_update(
+            &input->quick_menu,
+            input->sample[0].left_thumb,
+            input->sample[0].right_thumb);
+    }
 
     input->sampled = true;
     return event;
@@ -109,4 +112,14 @@ bool gx_xsdk_input_menu_open(const gx_xsdk_input *input)
 bool gx_xsdk_input_blocks_core(const gx_xsdk_input *input)
 {
     return input != NULL && gx_quick_menu_blocks_core(&input->quick_menu);
+}
+
+gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input)
+{
+    return gx_xsdk_input_poll_internal(input, true);
+}
+
+void gx_xsdk_input_poll_frontend(gx_xsdk_input *input)
+{
+    (void)gx_xsdk_input_poll_internal(input, false);
 }
