@@ -1,5 +1,7 @@
 #include "video_settings.h"
 
+#include <stddef.h>
+
 static bool gx_video_aspect_ratio(gx_video_aspect_mode aspect,
                                   uint32_t *numerator,
                                   uint32_t *denominator)
