@@ -426,8 +426,9 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             item->choice_values = gx_theme_values;
             item->choice_labels = gx_theme_labels;
             item->choice_count = 3U;
-            item->value = (int)menu->host->ui_theme;
-            item->value_text = gx_theme_labels[item->value <= 2 ? item->value : 0];
+            item->value = gx_host_ready(menu) && menu->host->ui_theme <= 2U
+                ? (int)menu->host->ui_theme : 0;
+            item->value_text = gx_theme_labels[item->value];
             item->enabled = gx_host_ready(menu);
             return true;
         }
@@ -436,8 +437,9 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             item->choice_values = gx_scale_values;
             item->choice_labels = gx_scale_labels;
             item->choice_count = 3U;
-            item->value = (int)menu->host->ui_scale;
-            item->value_text = gx_scale_labels[item->value <= 2 ? item->value : 0];
+            item->value = gx_host_ready(menu) && menu->host->ui_scale <= 2U
+                ? (int)menu->host->ui_scale : 0;
+            item->value_text = gx_scale_labels[item->value];
             item->enabled = gx_host_ready(menu);
             return true;
         }
