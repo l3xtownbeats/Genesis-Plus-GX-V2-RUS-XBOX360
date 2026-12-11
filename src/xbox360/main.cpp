@@ -46,6 +46,13 @@ static bool g_reset_confirmation = false;
 static unsigned g_width = kDisplayWidth;
 static unsigned g_height = kDisplayHeight;
 static uint16_t g_previous_buttons = 0U;
+static bool g_gpu_ready = false;
+static bool g_present_ready = false;
+static bool g_video_ready = false;
+static bool g_audio_ready = false;
+static bool g_imgui_context_ready = false;
+static bool g_imgui_backend_ready = false;
+static bool g_core_ready = false;
 
 static void video_callback(void *, const void *data, unsigned width,
                            unsigned height, std::size_t pitch,
@@ -155,44 +162,6 @@ static void scan_rom_library()
     g_library_ready = status != GX_LAUNCHER_MODEL_INVALID_ARGUMENT;
 }
 
-static bool start_runtime()
-{
-    xsdk_splash_show(1200U);
-
-    if (!NT_SUCCESS(xsdk_gpu_open()))
-        return false;
-
-    if (!NT_SUCCESS(xsdk_present_open(
-            XSDK_DISPLAY_720P, 2U, 1U, &g_width, &g_height))) {
-        xsdk_gpu_close();
-        return false;
-    }
-
-    if (!g_video.init()) {
-        xsdk_present_close();
-        xsdk_gpu_close();
-        return false;
-    }
-
-    if (!g_audio.init()) {
-        g_video.shutdown();
-        xsdk_present_close();
-        xsdk_gpu_close();
-        return false;
-    }
-
-    ImGui::CreateContext();
-    setup_style();
-    if (!ImGui_ImplXsdk_Init())
-        return false;
-
-    if (!setup_core())
-        return false;
-
-    scan_rom_library();
-    return true;
-}
-
 static bool start_selected_rom()
 {
     const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
@@ -213,40 +182,17 @@ static void process_launcher_input()
     const uint16_t pressed =
         static_cast<uint16_t>(buttons & ~g_previous_buttons);
 
-    if (pressed & INPUT_GAMEPAD_DPAD_UP)
-        gx_launcher_model_move(&g_library, -1);
-    if (pressed & INPUT_GAMEPAD_DPAD_DOWN)
-        gx_launcher_model_move(&g_library, 1);
     if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
         g_settings_page = !g_settings_page;
 
-    if (!g_settings_page && g_library_ready) {
-        if (pressed & INPUT_GAMEPAD_X)
-            (void)gx_launcher_model_toggle_favorite(&g_library);
-        if (pressed & INPUT_GAMEPAD_Y) {
-            const unsigned next =
-                (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
-            (void)gx_launcher_model_set_sort(
-                &g_library, static_cast<gx_launcher_sort>(next));
-        }
-        if (pressed & INPUT_GAMEPAD_A)
-            (void)start_selected_rom();
-    } else {
-        const gx_libretro_core_options_adapter *adapter =
-            gx_libretro_host_get_options(&g_host);
-        if (adapter != nullptr) {
-            if (pressed & INPUT_GAMEPAD_DPAD_LEFT)
-                (void)gx_libretro_host_cycle_option(
-                    &g_host, adapter->model.selected_value, -1);
-            if (pressed & INPUT_GAMEPAD_DPAD_RIGHT)
-                (void)gx_libretro_host_cycle_option(
-                    &g_host, adapter->model.selected_value, 1);
-        }
+    if (pressed & INPUT_GAMEPAD_BACK) {
+        if (g_settings_page)
+            g_settings_page = false;
+        else
+            g_quit = true;
     }
 
-    if (pressed & INPUT_GAMEPAD_BACK)
-        g_quit = true;
-
+    /* ImGui owns D-pad navigation and A-button activation for the UI. */
     g_previous_buttons = buttons;
 }
 
@@ -355,24 +301,46 @@ static void draw_settings()
 
     const gx_libretro_core_options_adapter *adapter =
         gx_libretro_host_get_options(&g_host);
-    if (adapter == nullptr) {
+    if (adapter == nullptr || gx_libretro_core_options_count(adapter) == 0U) {
         ImGui::TextDisabled("Ядро не передало параметры.");
     } else {
         for (std::size_t i = 0U; i < gx_libretro_core_options_count(adapter); ++i) {
             const gx_core_setting_source *source =
                 gx_core_settings_get_source(&adapter->model, i);
-            if (source == nullptr)
+            if (source == nullptr || source->key == nullptr)
                 continue;
-            ImGui::Text("%s", source->label);
-            ImGui::SameLine(520.0f);
-            ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
-                               "%s", gx_libretro_core_options_get_value_label(adapter, i));
-            if (source->description != nullptr)
+
+            const char *current =
+                gx_core_settings_get_value_label(&adapter->model, i);
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::BeginCombo(source->label != nullptr ? source->label : source->key,
+                                  current != nullptr ? current : "—")) {
+                for (std::size_t value = 0U; value < source->value_count; ++value) {
+                    const char *value_text =
+                        source->value_labels != nullptr &&
+                        source->value_labels[value] != nullptr
+                            ? source->value_labels[value]
+                            : source->values[value];
+                    const bool selected =
+                        adapter->states[i].selected_value == value;
+                    if (ImGui::Selectable(value_text, selected)) {
+                        (void)gx_libretro_host_set_option(
+                            &g_host, source->key, source->values[value]);
+                    }
+                    if (selected)
+                        ImGui::SetItemDefaultFocus();
+                }
+                ImGui::EndCombo();
+            }
+            if (source->description != nullptr &&
+                source->description[0] != '\\0')
                 ImGui::TextDisabled("%s", source->description);
             ImGui::Separator();
+            ImGui::PopID();
         }
     }
-    ImGui::TextDisabled("D-PAD — навигация    LB — библиотека    B — назад");
+
+    ImGui::TextDisabled("Крестовина — навигация    A — выбор    LB — игры");
     ImGui::EndChild();
 }
 
@@ -438,13 +406,34 @@ static void draw_game()
 
 static void shutdown_runtime()
 {
-    gx_libretro_host_deinit(&g_host);
-    g_audio.shutdown();
-    ImGui_ImplXsdk_Shutdown();
-    ImGui::DestroyContext();
-    g_video.shutdown();
-    xsdk_present_close();
-    xsdk_gpu_close();
+    if (g_core_ready) {
+        gx_libretro_host_deinit(&g_host);
+        g_core_ready = false;
+    }
+    if (g_audio_ready) {
+        g_audio.shutdown();
+        g_audio_ready = false;
+    }
+    if (g_imgui_backend_ready) {
+        ImGui_ImplXsdk_Shutdown();
+        g_imgui_backend_ready = false;
+    }
+    if (g_imgui_context_ready) {
+        ImGui::DestroyContext();
+        g_imgui_context_ready = false;
+    }
+    if (g_video_ready) {
+        g_video.shutdown();
+        g_video_ready = false;
+    }
+    if (g_present_ready) {
+        xsdk_present_close();
+        g_present_ready = false;
+    }
+    if (g_gpu_ready) {
+        xsdk_gpu_close();
+        g_gpu_ready = false;
+    }
 }
 
 } // namespace
@@ -455,20 +444,41 @@ int main()
 
     if (!NT_SUCCESS(xsdk_gpu_open()))
         return 1;
+    g_gpu_ready = true;
+
     if (!NT_SUCCESS(xsdk_present_open(
             XSDK_DISPLAY_720P, 2U, 1U, &g_width, &g_height))) {
-        xsdk_gpu_close();
+        shutdown_runtime();
         return 1;
     }
-    if (!g_video.init() || !g_audio.init())
+    g_present_ready = true;
+
+    if (!g_video.init()) {
+        shutdown_runtime();
         return 1;
+    }
+    g_video_ready = true;
+
+    if (!g_audio.init()) {
+        shutdown_runtime();
+        return 1;
+    }
+    g_audio_ready = true;
 
     ImGui::CreateContext();
+    g_imgui_context_ready = true;
     setup_style();
-    if (!ImGui_ImplXsdk_Init())
+    if (!ImGui_ImplXsdk_Init()) {
+        shutdown_runtime();
         return 1;
-    if (!setup_core())
+    }
+    g_imgui_backend_ready = true;
+
+    if (!setup_core()) {
+        shutdown_runtime();
         return 1;
+    }
+    g_core_ready = true;
 
     scan_rom_library();
 
@@ -484,14 +494,8 @@ int main()
         if (g_host.input.sampled)
             ImGui_ImplXsdk_ProcessGamepad(&g_host.input.physical[0].gamepad);
 
-        if (!gx_libretro_host_is_loaded(&g_host)) {
-            const INPUT_STATE &pad = g_host.input.physical[0];
-            const uint16_t buttons = pad.gamepad.buttons;
-            if ((buttons & INPUT_GAMEPAD_LEFT_SHOULDER) &&
-                !(g_previous_buttons & INPUT_GAMEPAD_LEFT_SHOULDER))
-                g_settings_page = !g_settings_page;
+        if (!gx_libretro_host_is_loaded(&g_host))
             process_launcher_input();
-        }
 
         ImGui_ImplXsdk_NewFrame(g_width, g_height);
         ImGui::NewFrame();
