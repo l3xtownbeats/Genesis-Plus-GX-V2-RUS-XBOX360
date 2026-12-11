@@ -175,11 +175,14 @@ fi
     printf 'abi=powerpc-xsdk-elf / xSDK calling convention\n'
 } > "$OUT_DIR/build_manifest.txt"
 
-sha256sum "$CORE_ARCHIVE" "$OUT_DIR/archive_members.txt" \
-    "$OUT_DIR/defined_symbols.txt" "$OUT_DIR/build_manifest.txt" \
-    "$OUT_DIR/frontend_compile_objects.txt" \
-    "$OUT_DIR/frontend_compile_symbols.txt" "$FRONTEND_SMOKE_ARCHIVE" \
-    > "$OUT_DIR/SHA256SUMS"
+(
+    cd "$OUT_DIR"
+    sha256sum genesis_plus_gx_xsdk.a archive_members.txt \
+        defined_symbols.txt build_manifest.txt \
+        frontend_compile_objects.txt frontend_compile_symbols.txt \
+        frontend_compile_smoke.a > SHA256SUMS
+    sha256sum --check SHA256SUMS
+)
 
 printf '\nPASS: Genesis Plus GX static core compiled with the pinned xSDK toolchain.\n'
 printf 'NOTE: This is a static core archive, not a linked Xbox 360 XEX.\n'
