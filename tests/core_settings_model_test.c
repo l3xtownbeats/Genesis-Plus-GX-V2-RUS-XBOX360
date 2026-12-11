@@ -11,13 +11,13 @@ static const char *const frameskip_values[] = { "disabled", "auto", "manual" };
 
 static const gx_core_setting_source options[] = {
     { "genesis_plus_gx_region_detect", "System Region", "Specify the system region.",
-      "system", region_values, 4U, "auto" },
+      "system", region_values, NULL, 4U, "auto" },
     { "genesis_plus_gx_overscan", "Borders", "Display overscan regions.",
-      "video", overscan_values, 4U, "disabled" },
+      "video", overscan_values, NULL, 4U, "disabled" },
     { "genesis_plus_gx_sound_output", "Sound Output", "Stereo or mono.",
-      "audio", sound_values, 2U, "stereo" },
+      "audio", sound_values, NULL, 2U, "stereo" },
     { "genesis_plus_gx_frameskip", "Frameskip", "Skip frames.",
-      "video", frameskip_values, 3U, "disabled" }
+      "video", frameskip_values, NULL, 3U, "disabled" }
 };
 
 static void test_defaults_lookup_and_categories(void)
@@ -89,11 +89,11 @@ static void test_invalid_definition_tables(void)
     gx_core_setting_state states[2];
     static const char *const values[] = { "yes", "no" };
     static const gx_core_setting_source duplicate[] = {
-        { "same", "one", NULL, "system", values, 2U, "yes" },
+        { "same", "one", NULL, "system", values, NULL, 2U, "yes" },
         { "same", "two", NULL, "system", values, 2U, "yes" }
     };
     static const gx_core_setting_source bad_default[] = {
-        { "bad", "bad", NULL, "system", values, 2U, "maybe" }
+        { "bad", "bad", NULL, "system", values, NULL, 2U, "maybe" }
     };
 
     assert(gx_core_settings_init(&model, duplicate, states, 2U) ==
