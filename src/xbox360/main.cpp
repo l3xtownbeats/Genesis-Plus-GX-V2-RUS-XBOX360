@@ -16,7 +16,7 @@ __asm__(
     ".balign 4\n"
     ".globl gx_ui_font_start\n"
     "gx_ui_font_start:\n"
-    ".incbin " GX_UI_FONT_PATH "\n"
+    ".incbin \"" GX_UI_FONT_PATH "\"\n"
     ".globl gx_ui_font_end\n"
     "gx_ui_font_end:\n"
     ".previous\n"
