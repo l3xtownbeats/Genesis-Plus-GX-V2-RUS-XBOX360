@@ -16,7 +16,8 @@ if(GX_BUILD_HOST_TESTS)
     add_library(gx_launcher_logic STATIC
         src/launcher/rom_extension_filter.c
         src/launcher/rom_catalog.c
-        src/launcher/launcher_model.c\n        src/launcher/launcher_state_store.c)
+        src/launcher/launcher_model.c
+        src/launcher/launcher_state_store.c)
     target_include_directories(gx_launcher_logic PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/launcher")
     set_target_properties(gx_launcher_logic PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
