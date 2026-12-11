@@ -327,18 +327,21 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             item->value_text = video != NULL && video->smoothing_enabled
                 ? "Original Smooth (Linear/Bilinear)"
                 : "Maximum Sharpness (Point/Nearest)";
-            item->enabled = false;
+            item->enabled = video != NULL;
             return true;
         }
 
-        if (strcmp(source->id, "system.video_defaults") == 0 ||
-            strcmp(source->id, "system.core_defaults") == 0) {
+        if (strcmp(source->id, "system.video_defaults") == 0) {
             item->enabled = gx_host_ready(menu);
             return true;
         }
 
-        if (source->kind == GX_SETTINGS_ITEM_LABEL)
-            item->enabled = false;
+        if (strcmp(source->id, "system.core_defaults") == 0) {
+            item->enabled = gx_has_core_options(menu);
+            return true;
+        }
+
+        /* Labels remain fully visible; they are non-selectable by item kind. */
         return true;
     }
 
@@ -391,6 +394,7 @@ static bool gx_move_selection(gx_settings_menu *menu, int direction)
 {
     size_t count;
     size_t selected;
+    size_t original;
     size_t attempt;
 
     if (menu == NULL || menu->depth == 0U)
@@ -401,12 +405,16 @@ static bool gx_move_selection(gx_settings_menu *menu, int direction)
         return false;
 
     selected = menu->selections[menu->depth - 1U];
+    original = selected;
     for (attempt = 0U; attempt < count; ++attempt) {
         gx_settings_menu_item_view item;
         if (direction > 0)
             selected = (selected + 1U) % count;
         else
             selected = selected == 0U ? count - 1U : selected - 1U;
+
+        if (selected == original)
+            return false;
 
         if (gx_settings_menu_get_item(menu, selected, &item) &&
             gx_item_selectable(&item)) {
