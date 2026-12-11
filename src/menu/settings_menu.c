@@ -617,22 +617,52 @@ static gx_settings_menu_result gx_activate_item(gx_settings_menu *menu,
 
     if (item.kind == GX_SETTINGS_ITEM_ACTION) {
         if (strcmp(item.id, "system.video_defaults") == 0) {
-            if (gx_libretro_host_set_video_aspect(
-                    menu->host, GX_VIDEO_ASPECT_4_3) &&
-                gx_libretro_host_set_video_smoothing(menu->host, false)) {
-                gx_mark_changed(menu);
-                return GX_SETTINGS_MENU_ACTION_COMPLETED;
-            }
-        } else if (strcmp(item.id, "system.core_defaults") == 0) {
-            if (gx_libretro_host_reset_all_options(menu->host) ==
-                GX_CORE_SETTINGS_OK) {
-                gx_mark_changed(menu);
-                return GX_SETTINGS_MENU_ACTION_COMPLETED;
-            }
+            menu->pending_confirmation = GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS;
+            return GX_SETTINGS_MENU_CONFIRMATION_REQUIRED;
+        }
+        if (strcmp(item.id, "system.core_defaults") == 0) {
+            menu->pending_confirmation = GX_SETTINGS_CONFIRM_CORE_DEFAULTS;
+            return GX_SETTINGS_MENU_CONFIRMATION_REQUIRED;
         }
     }
 
     return GX_SETTINGS_MENU_NO_CHANGE;
+}
+
+static gx_settings_menu_result gx_confirm_pending_action(gx_settings_menu *menu)
+{
+    const gx_settings_confirmation_action action = menu->pending_confirmation;
+
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
+    if (action == GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS) {
+        if (gx_libretro_host_set_video_aspect(
+                menu->host, GX_VIDEO_ASPECT_4_3) &&
+            gx_libretro_host_set_video_smoothing(menu->host, false)) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_ACTION_COMPLETED;
+        }
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
+
+    if (action == GX_SETTINGS_CONFIRM_CORE_DEFAULTS) {
+        if (gx_libretro_host_reset_all_options(menu->host) ==
+            GX_CORE_SETTINGS_OK) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_ACTION_COMPLETED;
+        }
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
+
+    return GX_SETTINGS_MENU_NO_CHANGE;
+}
+
+static gx_settings_menu_result gx_cancel_pending_action(gx_settings_menu *menu)
+{
+    if (menu->pending_confirmation == GX_SETTINGS_CONFIRM_NONE)
+        return GX_SETTINGS_MENU_NO_CHANGE;
+
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
+    return GX_SETTINGS_MENU_ACTION_CANCELLED;
 }
 
 static gx_settings_menu_result gx_back(gx_settings_menu *menu)
@@ -657,6 +687,14 @@ gx_settings_menu_result gx_settings_menu_handle_input(
         return GX_SETTINGS_MENU_INVALID_ARGUMENT;
     if (menu->depth == 0U)
         return GX_SETTINGS_MENU_NO_CHANGE;
+
+    if (menu->pending_confirmation != GX_SETTINGS_CONFIRM_NONE) {
+        if (input == GX_SETTINGS_INPUT_CONFIRM)
+            return gx_confirm_pending_action(menu);
+        if (input == GX_SETTINGS_INPUT_BACK)
+            return gx_cancel_pending_action(menu);
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
 
     switch (input) {
     case GX_SETTINGS_INPUT_UP:
@@ -693,4 +731,42 @@ bool gx_settings_menu_take_values_changed(gx_settings_menu *menu)
     changed = menu->values_changed;
     menu->values_changed = false;
     return changed;
+}
+
+bool gx_settings_menu_confirmation_pending(const gx_settings_menu *menu)
+{
+    return menu != NULL &&
+           menu->pending_confirmation != GX_SETTINGS_CONFIRM_NONE;
+}
+
+const char *gx_settings_menu_confirmation_title(const gx_settings_menu *menu)
+{
+    if (menu == NULL)
+        return NULL;
+
+    switch (menu->pending_confirmation) {
+    case GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS:
+        return "Сбросить настройки изображения?";
+    case GX_SETTINGS_CONFIRM_CORE_DEFAULTS:
+        return "Сбросить параметры ядра?";
+    case GX_SETTINGS_CONFIRM_NONE:
+    default:
+        return NULL;
+    }
+}
+
+const char *gx_settings_menu_confirmation_message(const gx_settings_menu *menu)
+{
+    if (menu == NULL)
+        return NULL;
+
+    switch (menu->pending_confirmation) {
+    case GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS:
+        return "Соотношение сторон вернётся к 4:3, сглаживание будет выключено.";
+    case GX_SETTINGS_CONFIRM_CORE_DEFAULTS:
+        return "Все изменённые параметры Genesis Plus GX вернутся к значениям ядра по умолчанию.";
+    case GX_SETTINGS_CONFIRM_NONE:
+    default:
+        return NULL;
+    }
 }
