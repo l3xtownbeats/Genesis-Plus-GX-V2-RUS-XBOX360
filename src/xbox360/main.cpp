@@ -55,6 +55,7 @@ constexpr const char *kSettingsPath = "game:/settings.cfg";
 
 static gx_libretro_host g_host;
 static gx_settings_menu g_settings_menu;
+static char g_rom_search[GX_LAUNCHER_SEARCH_MAX] = {};
 static int16_t g_settings_previous_stick_x = 0;
 static int16_t g_settings_previous_stick_y = 0;
 static gx_rom_entry g_rom_entries[kMaxRoms];
@@ -399,6 +400,12 @@ static void draw_game_library()
     ImGui::SetCursorPos(ImVec2(278.0f, 88.0f));
     ImGui::BeginChild("##library-games", ImVec2(560.0f, 560.0f), true);
     ImGui::Text("ИГРЫ");
+    ImGui::SetNextItemWidth(-1.0f);
+    if (ImGui::InputTextWithHint(
+            "##rom-search", "ПОИСК ИГРЫ...", g_rom_search,
+            sizeof(g_rom_search))) {
+        (void)gx_launcher_model_set_search(&g_library, g_rom_search);
+    }
     ImGui::Separator();
     if (g_scan_status == GX_ROM_SCAN_ROOT_ERROR) {
         ImGui::TextWrapped("Каталог Roms не найден: %s", kRomRoot);
