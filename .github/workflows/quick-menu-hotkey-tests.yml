@@ -11,6 +11,8 @@ on:
       - 'src/launcher/launcher_model.*'
       - 'src/settings/core_settings_model.*'
       - 'src/settings/config_store.*'
+      - 'src/platform/xsdk_storage.*'
+      - 'src/settings/frontend_settings_codec.*'
       - 'src/settings/frontend_settings_codec.*'
       - 'src/graphics/video_settings.*'
       - 'src/menu/**'
