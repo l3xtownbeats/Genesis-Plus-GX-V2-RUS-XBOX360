@@ -487,7 +487,7 @@ static void draw_settings()
         if (!item.enabled)
             ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.48f);
         ImGui::Selectable(row, i == selected,
-                          ImGuiSelectableFlags_SpanAvailWidth,
+                          0,
                           ImVec2(0.0f, 48.0f));
         if (!item.enabled)
             ImGui::PopStyleVar();
