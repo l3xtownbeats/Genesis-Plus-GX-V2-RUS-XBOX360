@@ -337,3 +337,32 @@ bool gx_libretro_core_options_take_update(
         return false;
     return gx_core_settings_take_values_changed(&adapter->model);
 }
+
+size_t gx_libretro_core_options_export_overrides(
+    const gx_libretro_core_options_adapter *adapter,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated)
+{
+    if (adapter == NULL || !adapter->ready) {
+        if (truncated != NULL)
+            *truncated = false;
+        return 0U;
+    }
+
+    return gx_core_settings_export_overrides(
+        &adapter->model, overrides, capacity, truncated);
+}
+
+gx_core_settings_status gx_libretro_core_options_import_overrides(
+    gx_libretro_core_options_adapter *adapter,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report)
+{
+    if (adapter == NULL || !adapter->ready)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+
+    return gx_core_settings_import_overrides(
+        &adapter->model, overrides, override_count, report);
+}
