@@ -169,10 +169,10 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
     assert(smoothing.kind == GX_SETTINGS_ITEM_TOGGLE);
     assert(strcmp(smoothing.label, "Сглаживание текстур") == 0);
     assert(smoothing.value == 0);
-    assert(strstr(smoothing.value_text, "OFF") != NULL);
+    assert(strstr(smoothing.value_text, "ВЫКЛ") != NULL);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
     assert(quality.kind == GX_SETTINGS_ITEM_LABEL);
-    assert(strstr(quality.value_text, "Maximum Sharpness") != NULL);
+    assert(strstr(quality.value_text, "Максимальная чёткость") != NULL);
 
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
            GX_SETTINGS_MENU_VALUE_CHANGED);
@@ -180,7 +180,7 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
     assert(gx_video_settings_get_sampler_filter(&host.video_settings) ==
            GX_VIDEO_SAMPLER_LINEAR);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
-    assert(strstr(quality.value_text, "Original Smooth") != NULL);
+    assert(strstr(quality.value_text, "Оригинальное сглаживание") != NULL);
 }
 
 static void test_core_options_are_inserted_into_matching_categories(void)
