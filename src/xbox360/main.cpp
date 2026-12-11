@@ -363,7 +363,7 @@ static void draw_game_library()
     } else {
         /* Clip the ROM list: only visible rows are submitted to ImGui each frame. */
         ImGuiListClipper clipper;
-        clipper.Begin(static_cast<int>(g_library.view_count), 42.0f);
+        clipper.Begin(static_cast<int>(g_library.view_count), 48.0f);
         while (clipper.Step()) {
             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
                 const std::size_t i = static_cast<std::size_t>(row);
