@@ -65,6 +65,18 @@ gx_core_settings_status gx_libretro_core_options_reset_all(
 bool gx_libretro_core_options_take_update(
     gx_libretro_core_options_adapter *adapter);
 
+/* Persist only non-default user overrides through the generic config codec. */
+size_t gx_libretro_core_options_export_overrides(
+    const gx_libretro_core_options_adapter *adapter,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated);
+gx_core_settings_status gx_libretro_core_options_import_overrides(
+    gx_libretro_core_options_adapter *adapter,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report);
+
 #ifdef __cplusplus
 }
 #endif
