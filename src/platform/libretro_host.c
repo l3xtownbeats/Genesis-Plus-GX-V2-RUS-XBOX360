@@ -178,6 +178,84 @@ gx_libretro_host_status gx_libretro_host_reset(gx_libretro_host *host)
     return GX_LIBRETRO_HOST_OK;
 }
 
+static void gx_libretro_host_update_release_gates(gx_libretro_host *host)
+{
+    unsigned port;
+
+    for (port = 0U; port < 2U; ++port) {
+        gx_libretro_pad_state *state = &host->input.port[port];
+        const uint16_t still_pressed =
+            (uint16_t)(state->joypad_mask & host->release_gate_buttons[port]);
+
+        host->release_gate_buttons[port] = still_pressed;
+        state->joypad_mask = (uint16_t)(state->joypad_mask & ~still_pressed);
+
+        if (host->release_gate_analog[port]) {
+            const bool stick_active =
+                state->analog[0][0] > 2048 || state->analog[0][0] < -2048 ||
+                state->analog[0][1] > 2048 || state->analog[0][1] < -2048 ||
+                state->analog[1][0] > 2048 || state->analog[1][0] < -2048 ||
+                state->analog[1][1] > 2048 || state->analog[1][1] < -2048;
+
+            if (!stick_active)
+                host->release_gate_analog[port] = false;
+            else {
+                state->analog[0][0] = 0;
+                state->analog[0][1] = 0;
+                state->analog[1][0] = 0;
+                state->analog[1][1] = 0;
+            }
+        }
+    }
+}
+
+gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host)
+{
+    if (host == NULL || !host->initialized || !host->game_loaded)
+        return GX_QUICK_MENU_EVENT_NONE;
+
+    if (host->frame_input_sampled)
+        return host->frame_quick_menu_event;
+
+    host->frame_quick_menu_event = gx_xsdk_input_poll(&host->input);
+    gx_libretro_host_update_release_gates(host);
+    host->frame_input_sampled = true;
+    return host->frame_quick_menu_event;
+}
+
+bool gx_libretro_host_resume_game(gx_libretro_host *host)
+{
+    unsigned port;
+    bool had_held_input = false;
+
+    if (host == NULL || !host->initialized || !host->game_loaded ||
+        !gx_xsdk_input_menu_open(&host->input))
+        return false;
+
+    gx_quick_menu_hotkey_close(&host->input.quick_menu);
+
+    for (port = 0U; port < 2U; ++port) {
+        const gx_libretro_pad_state *state = &host->input.port[port];
+        host->release_gate_buttons[port] = state->joypad_mask;
+        host->release_gate_analog[port] =
+            state->analog[0][0] > 2048 || state->analog[0][0] < -2048 ||
+            state->analog[0][1] > 2048 || state->analog[0][1] < -2048 ||
+            state->analog[1][0] > 2048 || state->analog[1][0] < -2048 ||
+            state->analog[1][1] > 2048 || state->analog[1][1] < -2048;
+        had_held_input = had_held_input ||
+                         host->release_gate_buttons[port] != 0U ||
+                         host->release_gate_analog[port];
+    }
+
+    if (host->frame_input_sampled)
+        gx_libretro_host_update_release_gates(host);
+
+    /* A still-held L3+R3 chord remains independently gated by the hotkey state. */
+    if (had_held_input)
+        return true;
+    return true;
+}
+
 gx_libretro_host_status gx_libretro_host_run_frame(
     gx_libretro_host *host,
     gx_quick_menu_event *quick_menu_event)
@@ -192,14 +270,15 @@ gx_libretro_host_status gx_libretro_host_run_frame(
     if (!host->game_loaded)
         return GX_LIBRETRO_HOST_NO_GAME;
 
-    /* Take one paired XAM snapshot before core execution. */
-    event = gx_xsdk_input_poll(&host->input);
-    host->frame_input_sampled = true;
-
+    event = gx_libretro_host_poll_input(host);
     if (quick_menu_event != NULL)
         *quick_menu_event = event;
 
-    if (gx_xsdk_input_blocks_core(&host->input)) {
+    if (gx_xsdk_input_blocks_core(&host->input) ||
+        host->release_gate_buttons[0] != 0U ||
+        host->release_gate_buttons[1] != 0U ||
+        host->release_gate_analog[0] ||
+        host->release_gate_analog[1]) {
         host->frame_input_sampled = false;
         return GX_LIBRETRO_HOST_PAUSED;
     }
@@ -208,6 +287,7 @@ gx_libretro_host_status gx_libretro_host_run_frame(
     host->core.run();
     host->frame_active = false;
     host->frame_input_sampled = false;
+    host->frame_quick_menu_event = GX_QUICK_MENU_EVENT_NONE;
 
     /* Geometry changes are applied after retro_run(), never inside its callback. */
     gx_libretro_host_notify_av_info(host);
@@ -226,7 +306,12 @@ bool gx_libretro_host_quick_menu_open(const gx_libretro_host *host)
 
 bool gx_libretro_host_core_input_blocked(const gx_libretro_host *host)
 {
-    return host != NULL && gx_xsdk_input_blocks_core(&host->input);
+    return host != NULL &&
+           (gx_xsdk_input_blocks_core(&host->input) ||
+            host->release_gate_buttons[0] != 0U ||
+            host->release_gate_buttons[1] != 0U ||
+            host->release_gate_analog[0] ||
+            host->release_gate_analog[1]);
 }
 
 const gx_libretro_core_options_adapter *gx_libretro_host_get_options(
