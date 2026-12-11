@@ -35,6 +35,34 @@ actual_genesis="$(git -C "$GENESIS_SOURCE_DIR" rev-parse HEAD)"
     die "Unexpected Genesis Plus GX revision: $actual_genesis (expected $EXPECTED_GENESIS_COMMIT)"
 
 export PATH="$XSDK_PREFIX/bin:$PATH"
+
+# GCC 15.3 diagnoses two constant-folding temporaries in the pinned xSDK
+# host-side shader compiler as maybe-uninitialized under -Werror. Both values
+# are read only after find_float() succeeds; zero initialization is therefore
+# a semantics-preserving compiler-compatibility patch. Keep the patch exact,
+# idempotent, and auditable rather than disabling -Werror.
+XSC_UNROLL="$XSDK_SOURCE_DIR/src/xsc_unroll.c"
+[[ -f "$XSC_UNROLL" ]] || die "Pinned xSDK source is missing src/xsc_unroll.c"
+python3 - "$XSC_UNROLL" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+old = "\tdouble va, vb;\n\tconst bool a_const = find_float(u, a, &va);"
+new = "\tdouble va = 0.0, vb = 0.0;\n\tconst bool a_const = find_float(u, a, &va);"
+if text.count(new) == 1:
+    print("== xSDK host compiler compatibility patch already applied")
+elif text.count(old) == 1:
+    path.write_text(text.replace(old, new, 1))
+    print("== Applied exact xSDK xsc_unroll.c -Werror compatibility patch")
+else:
+    raise SystemExit(
+        "ERROR: pinned xsc_unroll.c did not match the reviewed patch context; "
+        "refusing to alter an unexpected source revision"
+    )
+PY
+
 if [[ ! -x "${TARGET_PREFIX}gcc" || ! -x "${TARGET_PREFIX}ar" || ! -x "${TARGET_PREFIX}nm" ]]; then
     printf '== Build the pinned xSDK cross toolchain\n'
     PREFIX="$XSDK_PREFIX" WORK="$XSDK_WORK" JOBS="$JOBS" \
@@ -85,6 +113,8 @@ fi
     printf 'genesis_commit=%s\n' "$actual_genesis"
     printf 'xsdk_repository=https://github.com/xenosworks/xsdk\n'
     printf 'xsdk_commit=%s\n' "$actual_xsdk"
+    printf 'xsdk_build_compat_patch=xsc_unroll_float_temporaries_zero_initialized\n'
+    printf 'xsdk_build_compat_patch_sha256=%s\n' "$(sha256sum "$XSC_UNROLL" | cut -d ' ' -f 1)"
     printf 'compiler=%s\n' "$("$TARGET_CC" --version | head -n 1)"
     printf 'archive_members=%s\n' "$(wc -l < "$OUT_DIR/archive_members.txt" | tr -d ' ')"
     printf 'build_mode=static_core_only_not_xex\n'
