@@ -125,6 +125,33 @@ if(GX_BUILD_HOST_TESTS)
 
         add_test(NAME libretro_core_options_adapter
                  COMMAND libretro_core_options_adapter_test)
+
+        # Unified Libretro host bridge; XAM is mocked only in this host-test target.
+        add_library(gx_libretro_host STATIC src/platform/libretro_host.c)
+        target_include_directories(gx_libretro_host PUBLIC
+            "${GX_LIBRETRO_INCLUDE_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/input"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+        target_link_libraries(gx_libretro_host PUBLIC
+            gx_libretro_core_options_adapter gx_xsdk_input_adapter)
+        set_target_properties(gx_libretro_host PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(libretro_host_test tests/libretro_host_test.c)
+        target_include_directories(libretro_host_test PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
+        target_link_libraries(libretro_host_test PRIVATE gx_libretro_host)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_libretro_host PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(libretro_host_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME libretro_host_bridge COMMAND libretro_host_test)
     else()
         message(STATUS
             "GX_GENESIS_SOURCE_DIR not set: skipping adapter compilation against libretro.h")
