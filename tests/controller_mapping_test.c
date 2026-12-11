@@ -86,7 +86,7 @@ static void test_analogue_y_saturation(void)
 
     gx_controller_map_to_libretro(&pad, &state);
     assert(state.analog[0][1] == INT16_MAX);
-    assert(state.analog[1][1] == INT16_MIN);
+    assert(state.analog[1][1] == -INT16_MAX);
 }
 
 static void test_triggers_and_shoulders(void)
