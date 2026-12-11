@@ -689,3 +689,59 @@ Run #5 build result подтверждён, но архив статически
 - **ОТМЕНЕНО** — прежнее решение больше не действует.
 
 Никогда не повышать статус с «спроектировано» на «реализовано», «собрано» или «проверено» без соответствующего артефакта и результата испытания.
+
+
+---
+
+## 15. Нативный Xbox 360 XEX frontend — этап 1 (11 декабря 2026)
+
+### Добавленные исходники
+
+- `src/xbox360/main.cpp` — нативная точка входа XEX, запуск/остановка Libretro host, стартовая библиотека и вкладка настроек, внутриигровое быстрое меню.
+- `src/xbox360/video_output.hpp/.cpp` — pixel conversion и три Xenos texture slots.
+- `src/xbox360/audio_output.hpp/.cpp` — неблокирующий SPSC PCM ring, ресэмплинг в 48 kHz и отдельный XSDK feeder thread.
+- `src/xbox360/CMakeLists.txt` — отдельный target `genesis_plus_gx_xbox360`, связывающий pinned core archive, общий frontend runtime и Dear ImGui backend.
+- `docs/XBOX360_NATIVE_XEX_FRONTEND_RU.md` — описание target pipeline и текущих ограничений.
+
+### Видеопуть
+
+Libretro callback конвертирует поддерживаемые 0RGB1555/RGB565 кадры в staging buffer. Загрузка Xenos texture переносится на этап после возврата из `retro_run()`. Три текстуры переиспользуются только после завершения fence; если свободного слота нет, остаётся предыдущий кадр — игровой поток не ждёт GPU.
+
+Point filtering выбран для базовой чёткости пикселей. XRGB8888 пока не включён в host capability mask без подтверждения на target renderer.
+
+### Аудиопуть
+
+Core callback пишет только в lock-free single-producer/single-consumer ring; аудио feeder отдельно наполняет XSDK frames 48 kHz / 256 samples / six channels. Сейчас очередь XSDK использует документированный безопасный стартовый размер 8 frames ahead. Это стартовая настройка, а не утверждение о минимальной задержке: после сборки её надо проверять на underrun и аудиозадержку реальной приставки.
+
+### Input/UI интеграция
+
+Один снимок обоих XInput slots используется launcher и Libretro; ImGui backend получает тот же P1 snapshot через `ImGui_ImplXsdk_ProcessGamepad`, без второго опроса контроллера. Для launcher применён frontend-only poll, не активирующий внутриигровую L3+R3 комбинацию. Для запуска игры hotkey включается только в gameplay poll. Внутриигровой Resume сохраняет release gate для всех удержанных кнопок/осей.
+
+### Pipeline сборки
+
+Workflow `.github/workflows/xsdk-genesis-core-build.yml` расширен job `build-xbox360-xex`, который:
+1. получает static core archive от успешного job ядра;
+2. checkout-ит pinned xSDK, Genesis Plus GX headers и imgui-xenon;
+3. конфигурирует `src/xbox360/CMakeLists.txt` с xSDK toolchain;
+4. собирает XEX, проверяет существование и размер;
+5. сохраняет SHA-256 manifest и публикует artifact `genesis-plus-gx-xbox360-xex`.
+
+Зафиксированные зависимости:
+- xSDK `9e6de98f6b5d737bce0fecd2864edae94bdd2637`;
+- Genesis Plus GX `2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0`;
+- imgui-xenon `66f7e0330c9ad5bf252592f0b2c7c462becd1690`.
+
+### Текущий статус — без завышения
+
+Ранее CI успешно собрал Genesis Plus GX static archive `genesis_plus_gx_xsdk.a` тем же pinned xSDK PowerPC toolchain. Это подтверждает сборку ядра как static library, но не подтверждает наличие готового XEX.
+
+Новый native XEX job добавлен; его итоговая сборка и manifest должны быть проверены по последнему Actions run. Пока эта сборка не завершилась успешно, XEX не объявлять готовым. Даже успешный CI compile не заменяет тест на реальной Freeboot/RGH/JTAG приставке.
+
+### Оставшиеся release gates
+
+- успешная сборка нового XEX и проверка его artifact/hash;
+- проверить корректность ImGui xSDK shader/backend link;
+- проверить кадр/аудио/два контроллера на физической приставке;
+- измерить frame pacing, audio underrun и input response;
+- завершить persistent storage избранного/истории;
+- проверить полный цикл запуска, Quick Menu, Resume release gate, сохранений и длительной игры.
