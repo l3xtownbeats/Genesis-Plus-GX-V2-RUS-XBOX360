@@ -292,3 +292,73 @@ void gx_core_settings_clear_dirty(gx_core_settings_model *model)
     if (model != NULL)
         model->values_changed = false;
 }
+
+size_t gx_core_settings_export_overrides(
+    const gx_core_settings_model *model,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated)
+{
+    size_t i;
+    size_t count = 0U;
+
+    if (truncated != NULL)
+        *truncated = false;
+    if (model == NULL || (capacity > 0U && overrides == NULL))
+        return 0U;
+
+    for (i = 0U; i < model->setting_count; ++i) {
+        if (!model->states[i].user_override)
+            continue;
+
+        if (count >= capacity) {
+            if (truncated != NULL)
+                *truncated = true;
+            break;
+        }
+
+        overrides[count].key = model->sources[i].key;
+        overrides[count].value =
+            gx_core_settings_get_value(model, model->sources[i].key);
+        ++count;
+    }
+
+    return count;
+}
+
+gx_core_settings_status gx_core_settings_import_overrides(
+    gx_core_settings_model *model,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report)
+{
+    size_t i;
+
+    if (report != NULL)
+        memset(report, 0, sizeof(*report));
+
+    if (model == NULL || (override_count > 0U && overrides == NULL) ||
+        report == NULL)
+        return GX_CORE_SETTINGS_INVALID_ARGUMENT;
+
+    for (i = 0U; i < override_count; ++i) {
+        gx_core_settings_status status;
+
+        if (overrides[i].key == NULL || overrides[i].value == NULL) {
+            ++report->invalid_values;
+            continue;
+        }
+
+        status = gx_core_settings_set_value(
+            model, overrides[i].key, overrides[i].value);
+
+        if (status == GX_CORE_SETTINGS_OK)
+            ++report->applied;
+        else if (status == GX_CORE_SETTINGS_NOT_FOUND)
+            ++report->unknown_keys;
+        else
+            ++report->invalid_values;
+    }
+
+    return GX_CORE_SETTINGS_OK;
+}
