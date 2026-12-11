@@ -9,7 +9,7 @@ set(IMGUI_DIR "" CACHE PATH
     "Pinned imgui-xenon source tree")
 
 foreach(required_path IN ITEMS GENESIS_CORE_ARCHIVE GENESIS_SOURCE_DIR IMGUI_DIR)
-    if(NOT ${required_path})
+    if(NOT ${${required_path}})
         message(FATAL_ERROR "${required_path} is required")
     endif()
 endforeach()
@@ -23,6 +23,25 @@ endif()
 if(NOT EXISTS "${IMGUI_DIR}/backends/imgui_impl_xsdk.cpp")
     message(FATAL_ERROR "imgui-xenon xSDK backend not found")
 endif()
+
+# Static Linking in Genesis Plus GX's upstream Makefile.common excludes these
+# libretro-common VFS modules. The core is nevertheless compiled with
+# USE_LIBRETRO_VFS, so the native XEX must provide their implementations.
+# Keep this list aligned with the upstream non-static source list.
+set(GENESIS_LIBRETRO_COMMON_DIR
+    "${GENESIS_SOURCE_DIR}/libretro/libretro-common")
+set(GENESIS_LIBRETRO_COMMON_SOURCES
+    "${GENESIS_LIBRETRO_COMMON_DIR}/streams/file_stream.c"
+    "${GENESIS_LIBRETRO_COMMON_DIR}/streams/file_stream_transforms.c"
+    "${GENESIS_LIBRETRO_COMMON_DIR}/compat/fopen_utf8.c"
+    "${GENESIS_LIBRETRO_COMMON_DIR}/compat/compat_strl.c"
+    "${GENESIS_LIBRETRO_COMMON_DIR}/encodings/encoding_utf.c"
+    "${GENESIS_LIBRETRO_COMMON_DIR}/vfs/vfs_implementation.c")
+foreach(required_source IN LISTS GENESIS_LIBRETRO_COMMON_SOURCES)
+    if(NOT EXISTS "${required_source}")
+        message(FATAL_ERROR "Required libretro-common source is missing: ${required_source}")
+    endif()
+endforeach()
 
 add_library(genesis_plus_gx_core STATIC IMPORTED GLOBAL)
 set_target_properties(genesis_plus_gx_core PROPERTIES
@@ -58,7 +77,14 @@ add_executable(genesis_plus_gx_xbox360
     ../platform/libretro_host.c
 
     ../graphics/video_settings.c
-    ../graphics/shader_quality_policy.c)
+    ../graphics/shader_quality_policy.c
+
+    ${GENESIS_LIBRETRO_COMMON_SOURCES})
+
+# Match the relevant definitions used by the pinned Genesis Makefile.libretro.
+# Keep them scoped to the six common sources, not the whole frontend.
+set_source_files_properties(${GENESIS_LIBRETRO_COMMON_SOURCES} PROPERTIES
+    COMPILE_DEFINITIONS "USE_LIBRETRO_VFS;__LIBRETRO__;fseeko=fseek;ftello=ftell")
 
 target_include_directories(genesis_plus_gx_xbox360 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
