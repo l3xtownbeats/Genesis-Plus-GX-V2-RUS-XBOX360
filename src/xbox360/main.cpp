@@ -180,12 +180,12 @@ static bool save_settings(bool force)
     status = gx_xsdk_persistence_save(&g_persistence);
     if (status == GX_CONFIG_OK) {
         g_settings_saved_notice = true;
-        std::printf("[Genesis] Settings saved to %s\\n", kSettingsPath);
+        std::printf("[Genesis] Settings saved to %s\n", kSettingsPath);
         return true;
     }
 
     g_settings_saved_notice = false;
-    std::printf("[Genesis] Settings save failed (%d)\\n",
+    std::printf("[Genesis] Settings save failed (%d)\n",
                 static_cast<int>(status));
     return false;
 }
@@ -205,16 +205,16 @@ static void load_settings()
     if (!gx_xsdk_persistence_init(
             &g_persistence, &g_host, kSettingsPath,
             &g_persistence_workspace)) {
-        std::printf("[Genesis] Settings persistence initialization failed\\n");
+        std::printf("[Genesis] Settings persistence initialization failed\n");
         return;
     }
 
     g_persistence_ready = true;
     status = gx_xsdk_persistence_load(&g_persistence);
     if (status == GX_CONFIG_RECOVERED_BACKUP) {
-        std::printf("[Genesis] Settings recovered from backup\\n");
+        std::printf("[Genesis] Settings recovered from backup\n");
     } else if (status != GX_CONFIG_OK && status != GX_CONFIG_NOT_FOUND) {
-        std::printf("[Genesis] Settings load failed (%d); defaults retained\\n",
+        std::printf("[Genesis] Settings load failed (%d); defaults retained\n",
                     static_cast<int>(status));
     }
 }
@@ -421,8 +421,10 @@ static void draw_settings()
     ImGui::Separator();
     if (ImGui::Button("СОХРАНИТЬ НАСТРОЙКИ", ImVec2(280.0f, 48.0f)))
         (void)save_settings(true);
-    if (g_settings_saved_notice)
-        ImGui::SameLine(), ImGui::TextDisabled("Сохранено");
+    if (g_settings_saved_notice) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("Сохранено");
+    }
     ImGui::TextDisabled("Крестовина — навигация    A — выбор    LB — игры");
     ImGui::EndChild();
 }
