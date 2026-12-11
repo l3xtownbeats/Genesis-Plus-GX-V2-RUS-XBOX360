@@ -76,6 +76,7 @@ add_executable(genesis_plus_gx_xbox360
     ../launcher/rom_extension_filter.c
     ../launcher/rom_catalog.c
     ../launcher/launcher_model.c
+    ../launcher/launcher_state_store.c
 
     ../settings/core_settings_model.c
     ../settings/config_store.c
