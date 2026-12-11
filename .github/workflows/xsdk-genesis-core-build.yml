@@ -100,6 +100,21 @@ jobs:
           mkdir -p build/deps
           git clone https://github.com/xenosworks/xsdk.git build/deps/xsdk
           git -C build/deps/xsdk checkout 9e6de98f6b5d737bce0fecd2864edae94bdd2637
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("build/deps/xsdk/src/xsc_unroll.c")
+          source = path.read_text()
+          old = "\tdouble va, vb;\n\tconst bool a_const = find_float(u, a, &va);"
+          new = "\tdouble va = 0.0, vb = 0.0;\n\tconst bool a_const = find_float(u, a, &va);"
+          if source.count(new) == 1:
+              print("xSDK GCC 15.3 compatibility patch already present")
+          elif source.count(old) == 1:
+              path.write_text(source.replace(old, new, 1))
+              print("Applied the reviewed xSDK GCC 15.3 compatibility patch")
+          else:
+              raise SystemExit("Pinned xSDK source did not match the reviewed patch")
+          PY
           make -C build/deps/xsdk -j2
 
       - name: Clone matching core headers and ImGui backend
