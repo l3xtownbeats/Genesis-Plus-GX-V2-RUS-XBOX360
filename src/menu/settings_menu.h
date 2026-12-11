@@ -51,6 +51,8 @@ typedef enum gx_settings_menu_result {
     GX_SETTINGS_MENU_PAGE_CHANGED,
     GX_SETTINGS_MENU_CLOSED,
     GX_SETTINGS_MENU_ACTION_COMPLETED,
+    GX_SETTINGS_MENU_CONFIRMATION_REQUIRED,
+    GX_SETTINGS_MENU_ACTION_CANCELLED,
     GX_SETTINGS_MENU_INVALID_ARGUMENT = -1
 } gx_settings_menu_result;
 
@@ -76,6 +78,12 @@ typedef struct gx_settings_menu_item_view {
 
 typedef void (*gx_settings_menu_changed_fn)(void *context);
 
+typedef enum gx_settings_confirmation_action {
+    GX_SETTINGS_CONFIRM_NONE = 0,
+    GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS,
+    GX_SETTINGS_CONFIRM_CORE_DEFAULTS
+} gx_settings_confirmation_action;
+
 typedef struct gx_settings_menu {
     gx_libretro_host *host;
     gx_settings_page_id pages[GX_SETTINGS_MENU_STACK_MAX];
@@ -84,6 +92,7 @@ typedef struct gx_settings_menu {
     gx_settings_menu_changed_fn on_changed;
     void *changed_context;
     bool values_changed;
+    gx_settings_confirmation_action pending_confirmation;
 } gx_settings_menu;
 
 /* The menu owns only navigation state; host/core settings remain host-owned. */
@@ -104,6 +113,9 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
 gx_settings_menu_result gx_settings_menu_handle_input(
     gx_settings_menu *menu, gx_settings_menu_input input);
 bool gx_settings_menu_take_values_changed(gx_settings_menu *menu);
+bool gx_settings_menu_confirmation_pending(const gx_settings_menu *menu);
+const char *gx_settings_menu_confirmation_title(const gx_settings_menu *menu);
+const char *gx_settings_menu_confirmation_message(const gx_settings_menu *menu);
 
 #ifdef __cplusplus
 }
