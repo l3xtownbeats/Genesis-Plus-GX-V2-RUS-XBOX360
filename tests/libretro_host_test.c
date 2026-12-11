@@ -589,10 +589,60 @@ static void test_player_two_chord_does_not_open_system_menu(void)
     gx_libretro_host_deinit(&host);
 }
 
+static void test_resume_action_consumes_held_controller_buttons(void)
+{
+    gx_libretro_host host;
+    gx_libretro_core_api api = make_fake_core_api();
+    gx_libretro_host_io io;
+    gx_quick_menu_event event = GX_QUICK_MENU_EVENT_NONE;
+    unsigned run_before;
+
+    reset_fake_core();
+    memset(&io, 0, sizeof(io));
+    io.system_directory = "game:\\system";
+    io.save_directory = "game:\\saves";
+    io.video_frame = test_video_sink;
+    io.audio_frames = test_audio_sink;
+
+    assert(gx_libretro_host_init(&host, &api, &io) == GX_LIBRETRO_HOST_OK);
+    assert(gx_libretro_host_load_game(&host, "game:\\Roms\\Test.bin") ==
+           GX_LIBRETRO_HOST_OK);
+    run_before = g_run_calls;
+
+    g_pads[0].gamepad.buttons =
+        INPUT_GAMEPAD_LEFT_THUMB | INPUT_GAMEPAD_RIGHT_THUMB;
+    assert(gx_libretro_host_poll_input(&host) == GX_QUICK_MENU_EVENT_OPENED);
+    assert(gx_libretro_host_run_frame(&host, &event) == GX_LIBRETRO_HOST_PAUSED);
+    assert(g_run_calls == run_before);
+
+    /* Release the chord, then select Resume while Xbox A is still down. */
+    g_pads[0].gamepad.buttons = 0U;
+    assert(gx_libretro_host_poll_input(&host) == GX_QUICK_MENU_EVENT_NONE);
+    g_pads[0].gamepad.buttons = INPUT_GAMEPAD_A;
+    assert(gx_libretro_host_poll_input(&host) == GX_QUICK_MENU_EVENT_NONE);
+    assert(gx_libretro_host_resume_game(&host));
+    assert(!gx_libretro_host_quick_menu_open(&host));
+    assert(gx_libretro_host_core_input_blocked(&host));
+
+    /* The button that activated Resume cannot become a game input. */
+    assert(gx_libretro_host_run_frame(&host, &event) == GX_LIBRETRO_HOST_PAUSED);
+    assert(g_run_calls == run_before);
+    assert(g_p1_b == 0);
+
+    /* Once A is released, the very next frame may resume the core. */
+    g_pads[0].gamepad.buttons = 0U;
+    assert(gx_libretro_host_run_frame(&host, &event) == GX_LIBRETRO_HOST_OK);
+    assert(g_run_calls == run_before + 1U);
+    assert(g_p1_b == 0);
+
+    gx_libretro_host_deinit(&host);
+}
+
 int main(void)
 {
     test_host_callbacks_gameplay_and_options();
     test_hotkey_pause_does_not_run_core_until_release();
+    test_resume_action_consumes_held_controller_buttons();
     test_player_two_chord_does_not_open_system_menu();
     puts("PASS: unified Libretro host bridge tests");
     return 0;
