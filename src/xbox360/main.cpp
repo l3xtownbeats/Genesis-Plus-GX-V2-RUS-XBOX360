@@ -253,7 +253,7 @@ static void draw_game_library()
                           g_favorites[index] ? "★  " : "",
                           g_rom_entries[index].name);
             if (ImGui::Selectable(label, selected,
-                                  ImGuiSelectableFlags_SpanAvailWidth,
+                                  0,
                                   ImVec2(0.0f, 38.0f))) {
                 g_library.selected_view = i;
                 (void)start_selected_rom();
@@ -333,7 +333,7 @@ static void draw_settings()
                 ImGui::EndCombo();
             }
             if (source->description != nullptr &&
-                source->description[0] != '\\0')
+                source->description[0] != '\0')
                 ImGui::TextDisabled("%s", source->description);
             ImGui::Separator();
             ImGui::PopID();
@@ -507,9 +507,9 @@ int main()
             draw_game_library();
         ImGui::Render();
 
-        void *backbuffer = nullptr;
+        uint32_t backbuffer = 0U;
         if (NT_SUCCESS(xsdk_present_begin(&backbuffer, 100U)) &&
-            backbuffer != nullptr) {
+            backbuffer != 0U) {
             xsdk_gpu_set_target(g_width, g_height);
             ImGui_ImplXsdk_RenderDrawData(ImGui::GetDrawData());
             xsdk_gpu_resolve(backbuffer, g_width, g_height, 0xFF080B12U);
