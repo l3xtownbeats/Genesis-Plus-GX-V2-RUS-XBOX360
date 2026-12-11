@@ -11,7 +11,7 @@ static const struct retro_core_option_v2_definition *gx_find_definition(
     if (options == NULL || options->definitions == NULL || key == NULL)
         return NULL;
 
-    for (i = 0U; i < GX_LIBRETRO_MAX_SETTINGS; ++i) {
+    for (i = 0U; i <= GX_LIBRETRO_MAX_SETTINGS; ++i) {
         const struct retro_core_option_v2_definition *definition =
             &options->definitions[i];
 
@@ -24,6 +24,84 @@ static const struct retro_core_option_v2_definition *gx_find_definition(
     return NULL;
 }
 
+static const struct retro_core_option_v2_category *gx_find_category(
+    const struct retro_core_option_v2_category *categories,
+    const char *key)
+{
+    size_t i;
+
+    if (categories == NULL || key == NULL)
+        return NULL;
+
+    for (i = 0U; i < GX_LIBRETRO_MAX_CATEGORIES; ++i) {
+        const struct retro_core_option_v2_category *category = &categories[i];
+
+        if (category->key == NULL)
+            return NULL;
+        if (strcmp(category->key, key) == 0)
+            return category;
+    }
+
+    return NULL;
+}
+
+static size_t gx_copy_option_values(
+    gx_libretro_core_options_adapter *adapter,
+    size_t index,
+    const struct retro_core_option_v2_definition *selected,
+    const struct retro_core_option_v2_definition *defaults)
+{
+    const struct retro_core_option_value *selected_values;
+    const struct retro_core_option_value *default_values;
+    size_t count = 0U;
+    size_t i;
+
+    selected_values = selected != NULL ? selected->values : NULL;
+    default_values = defaults != NULL ? defaults->values : NULL;
+
+    for (i = 0U; i < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++i) {
+        const char *value = NULL;
+        const char *label = NULL;
+        size_t j;
+
+        if (selected_values != NULL && selected_values[i].value != NULL) {
+            value = selected_values[i].value;
+            label = selected_values[i].label;
+        } else if (count == 0U && default_values != NULL &&
+                   default_values[0].value != NULL) {
+            /* A localized option with an empty value list falls back to US. */
+            selected_values = default_values;
+            value = selected_values[i].value;
+            label = selected_values[i].label;
+        } else {
+            break;
+        }
+
+        if (value == NULL)
+            break;
+
+        if (label == NULL && default_values != NULL) {
+            for (j = 0U; j < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++j) {
+                if (default_values[j].value == NULL)
+                    break;
+                if (strcmp(default_values[j].value, value) == 0) {
+                    label = default_values[j].label;
+                    break;
+                }
+            }
+        }
+
+        adapter->value_text[index][count] = value;
+        adapter->value_labels[index][count] = label;
+        ++count;
+
+        if (count >= RETRO_NUM_CORE_OPTION_VALUES_MAX)
+            break;
+    }
+
+    return count;
+}
+
 static bool gx_bind_selected_and_defaults(
     gx_libretro_core_options_adapter *adapter,
     const struct retro_core_options_v2 *selected,
@@ -31,40 +109,37 @@ static bool gx_bind_selected_and_defaults(
 {
     size_t i;
 
-    if (adapter == NULL || selected == NULL || selected->definitions == NULL ||
-        defaults == NULL || defaults->definitions == NULL)
+    if (adapter == NULL || defaults == NULL || defaults->definitions == NULL)
         return false;
+    if (selected == NULL || selected->definitions == NULL)
+        selected = defaults;
 
     memset(adapter, 0, sizeof(*adapter));
     adapter->categories = selected->categories;
+    adapter->default_categories = defaults->categories;
 
     for (i = 0U; i < GX_LIBRETRO_MAX_SETTINGS; ++i) {
-        const struct retro_core_option_v2_definition *definition =
-            &selected->definitions[i];
-        const struct retro_core_option_v2_definition *us_definition;
+        const struct retro_core_option_v2_definition *us_definition =
+            &defaults->definitions[i];
+        const struct retro_core_option_v2_definition *local_definition;
+        const struct retro_core_option_v2_definition *display_definition;
         const char *default_value = NULL;
         const char *label;
         const char *description;
-        size_t value_count = 0U;
+        const char *category;
+        size_t value_count;
         size_t j;
 
-        if (definition->key == NULL)
+        if (us_definition->key == NULL)
             break;
 
-        us_definition = gx_find_definition(defaults, definition->key);
-        if (us_definition == NULL)
-            return false;
+        local_definition = gx_find_definition(selected, us_definition->key);
+        display_definition = local_definition != NULL
+                                 ? local_definition : us_definition;
 
-        for (j = 0U; j < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++j) {
-            const struct retro_core_option_value *value = &definition->values[j];
-            if (value->value == NULL)
-                break;
-
-            adapter->value_text[i][value_count] = value->value;
-            adapter->value_labels[i][value_count] = value->label;
-            ++value_count;
-        }
-
+        value_count = gx_copy_option_values(adapter, i,
+                                             display_definition,
+                                             us_definition);
         if (value_count == 0U)
             return false;
 
@@ -78,24 +153,52 @@ static bool gx_bind_selected_and_defaults(
             }
         }
 
-        /* Libretro specifies the first legal value as fallback default. */
-        if (default_value == NULL)
-            default_value = adapter->value_text[i][0];
+        /* Libretro requires defaults from the US table; fallback is its first value. */
+        if (default_value == NULL) {
+            const char *us_first = us_definition->values[0].value;
+            bool default_is_allowed = false;
 
-        label = definition->desc_categorized != NULL
-                    ? definition->desc_categorized
-                    : definition->desc;
+            if (us_first == NULL)
+                return false;
+
+            for (j = 0U; j < value_count; ++j) {
+                if (strcmp(adapter->value_text[i][j], us_first) == 0) {
+                    default_value = adapter->value_text[i][j];
+                    default_is_allowed = true;
+                    break;
+                }
+            }
+
+            if (!default_is_allowed)
+                default_value = adapter->value_text[i][0];
+        }
+
+        label = display_definition->desc_categorized != NULL
+                    ? display_definition->desc_categorized
+                    : display_definition->desc;
         if (label == NULL)
-            label = definition->key;
+            label = us_definition->desc_categorized != NULL
+                        ? us_definition->desc_categorized
+                        : us_definition->desc;
+        if (label == NULL)
+            label = us_definition->key;
 
-        description = definition->info_categorized != NULL
-                          ? definition->info_categorized
-                          : definition->info;
+        description = display_definition->info_categorized != NULL
+                          ? display_definition->info_categorized
+                          : display_definition->info;
+        if (description == NULL)
+            description = us_definition->info_categorized != NULL
+                              ? us_definition->info_categorized
+                              : us_definition->info;
 
-        adapter->sources[i].key = definition->key;
+        category = display_definition->category_key != NULL
+                       ? display_definition->category_key
+                       : us_definition->category_key;
+
+        adapter->sources[i].key = us_definition->key;
         adapter->sources[i].label = label;
         adapter->sources[i].description = description;
-        adapter->sources[i].category = definition->category_key;
+        adapter->sources[i].category = category;
         adapter->sources[i].values = adapter->value_text[i];
         adapter->sources[i].value_labels = adapter->value_labels[i];
         adapter->sources[i].value_count = value_count;
@@ -103,7 +206,7 @@ static bool gx_bind_selected_and_defaults(
     }
 
     if (i == GX_LIBRETRO_MAX_SETTINGS &&
-        selected->definitions[i - 1U].key != NULL)
+        defaults->definitions[i].key != NULL)
         return false;
 
     adapter->option_count = i;
@@ -127,13 +230,10 @@ bool gx_libretro_core_options_bind_intl(
     gx_libretro_core_options_adapter *adapter,
     const struct retro_core_options_v2_intl *options)
 {
-    const struct retro_core_options_v2 *selected;
-
     if (options == NULL || options->us == NULL)
         return false;
 
-    selected = options->local != NULL ? options->local : options->us;
-    return gx_bind_selected_and_defaults(adapter, selected, options->us);
+    return gx_bind_selected_and_defaults(adapter, options->local, options->us);
 }
 
 const char *gx_libretro_core_options_get_variable(
@@ -167,41 +267,29 @@ const char *gx_libretro_core_options_get_value_label(
 const char *gx_libretro_core_options_category_label(
     const gx_libretro_core_options_adapter *adapter, const char *key)
 {
-    size_t i;
+    const struct retro_core_option_v2_category *category;
 
-    if (adapter == NULL || !adapter->ready || adapter->categories == NULL ||
-        key == NULL)
+    if (adapter == NULL || !adapter->ready || key == NULL)
         return NULL;
 
-    for (i = 0U; i < GX_LIBRETRO_MAX_SETTINGS; ++i) {
-        const struct retro_core_option_v2_category *category =
-            &adapter->categories[i];
-        if (category->key == NULL)
-            return NULL;
-        if (strcmp(category->key, key) == 0)
-            return category->desc;
-    }
-    return NULL;
+    category = gx_find_category(adapter->categories, key);
+    if (category == NULL)
+        category = gx_find_category(adapter->default_categories, key);
+    return category != NULL ? category->desc : NULL;
 }
 
 const char *gx_libretro_core_options_category_info(
     const gx_libretro_core_options_adapter *adapter, const char *key)
 {
-    size_t i;
+    const struct retro_core_option_v2_category *category;
 
-    if (adapter == NULL || !adapter->ready || adapter->categories == NULL ||
-        key == NULL)
+    if (adapter == NULL || !adapter->ready || key == NULL)
         return NULL;
 
-    for (i = 0U; i < GX_LIBRETRO_MAX_SETTINGS; ++i) {
-        const struct retro_core_option_v2_category *category =
-            &adapter->categories[i];
-        if (category->key == NULL)
-            return NULL;
-        if (strcmp(category->key, key) == 0)
-            return category->info;
-    }
-    return NULL;
+    category = gx_find_category(adapter->categories, key);
+    if (category == NULL)
+        category = gx_find_category(adapter->default_categories, key);
+    return category != NULL ? category->info : NULL;
 }
 
 size_t gx_libretro_core_options_count(
