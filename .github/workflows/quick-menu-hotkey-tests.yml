@@ -11,6 +11,7 @@ on:
       - 'src/launcher/launcher_model.*'
       - 'src/settings/core_settings_model.*'
       - 'src/settings/config_store.*'
+      - 'src/settings/frontend_settings_codec.*'
       - 'src/graphics/video_settings.*'
       - 'src/menu/**'
       - 'tests/settings_menu_test.c'
@@ -26,6 +27,7 @@ on:
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   pull_request:
     paths:
+      - 'src/menu/**'
       - 'src/input/quick_menu_hotkey.*'
       - 'src/input/controller_mapping.*'
       - 'src/platform/xsdk_input.*'
