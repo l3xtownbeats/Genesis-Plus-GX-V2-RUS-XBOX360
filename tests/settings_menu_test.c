@@ -233,7 +233,6 @@ static void test_system_actions_restore_defaults(void)
 {
     gx_libretro_host host;
     gx_settings_menu menu;
-    gx_settings_menu_item_view item;
 
     memset(&host, 0, sizeof(host));
     host.initialized = true;
