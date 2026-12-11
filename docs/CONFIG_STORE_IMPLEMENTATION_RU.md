@@ -43,3 +43,24 @@ gx_config_store_load() проверяет CRC основного файла. Е�
 Host tests проверяют round-trip, UTF-8, символы-разделители, CRC mismatch, неверные и повторяющиеся ключи, backup recovery и rollback при отказе второго rename.
 
 Пока не написан конкретный XSDK FATX callback implementation, и формат не подключён к persistent RetroArch/XEX config. Этот модуль — проверяемая платформа-независимая основа для последующей интеграции.
+
+
+## Связь живых настроек host с конфигом
+
+Добавлен адаптер:
+- `src/settings/frontend_settings_codec.h`
+- `src/settings/frontend_settings_codec.c`
+- `tests/frontend_settings_codec_test.c`
+
+Он собирает в единый набор конфигурации:
+- `video.aspect`: строго `4:3` или `16:9`;
+- `video.smoothing`: строго `0` или `1` (Point/Nearest либо Linear/Bilinear);
+- `input.deadzone`: целое число 0–50;
+- `core.<libretro option key>`: только пользовательские Core Options overrides, без дублирования значений по умолчанию.
+
+API не выделяет память, не держит глобальное изменяемое состояние и получает все рабочие массивы от вызывающего кода. Сохранение подключается так: собрать pairs через `gx_frontend_settings_codec_collect()`, затем передать их в `gx_config_store_save()`. Восстановление: загрузить и проверить файл через `gx_config_store_load()`, затем вызвать `gx_frontend_settings_codec_apply()` после регистрации таблицы Core Options V2.
+
+Неизвестные ключи и некорректные значения пропускаются с отдельными счётчиками; допустимые значения применяются. Если буфер не вмещает все Core Options overrides, экспорт возвращает `GX_CONFIG_BUFFER_TOO_SMALL`, а не молча теряет часть пользовательских настроек.
+
+**Текущая граница:** сериализатор и round-trip проверены host CI. Автоматический вызов save/load из production UI, конкретные XSDK/FATX file callbacks и проверка поведения на реальном накопителе Xbox 360 ещё не подключены. Поэтому это не следует называть готовым persistent storage в XEX.
+
