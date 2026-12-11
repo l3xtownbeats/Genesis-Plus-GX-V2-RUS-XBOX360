@@ -404,8 +404,22 @@ static void draw_game_library()
         ImGui::TextWrapped("%s", entry->name);
         ImGui::Spacing();
         ImGui::TextDisabled("%s", entry->path);
-        ImGui::TextDisabled("Размер: %llu байт",
-            static_cast<unsigned long long>(entry->size_bytes));
+        if (entry->size_bytes >= 1024ULL * 1024ULL) {
+            const unsigned long long whole_megabytes =
+                static_cast<unsigned long long>(
+                    entry->size_bytes / (1024ULL * 1024ULL));
+            const unsigned long long tenth_megabyte =
+                static_cast<unsigned long long>(
+                    (entry->size_bytes % (1024ULL * 1024ULL)) * 10ULL /
+                    (1024ULL * 1024ULL));
+            ImGui::TextDisabled("Размер: %llu.%llu МБ",
+                                whole_megabytes, tenth_megabyte);
+        } else {
+            const unsigned long long kilobytes =
+                static_cast<unsigned long long>(
+                    (entry->size_bytes + 512ULL) / 1024ULL);
+            ImGui::TextDisabled("Размер: %llu КБ", kilobytes);
+        }
         ImGui::Dummy(ImVec2(0.0f, 48.0f));
         if (ImGui::Button("ЗАПУСТИТЬ ИГРУ", ImVec2(-1.0f, 58.0f)))
             (void)start_selected_rom();
