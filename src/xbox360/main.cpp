@@ -12,6 +12,7 @@
 
 #include "audio_output.hpp"
 #include "video_output.hpp"
+#include "xsdk_persistence.h"
 
 extern "C" {
 #include "libretro_host.h"
@@ -28,6 +29,7 @@ constexpr std::size_t kMaxRoms = 512U;
 constexpr const char *kRomRoot = "game:/Roms";
 constexpr const char *kSystemRoot = "game:/system";
 constexpr const char *kSaveRoot = "game:/saves";
+constexpr const char *kSettingsPath = "game:/settings.cfg";
 
 static gx_libretro_host g_host;
 static gx_rom_entry g_rom_entries[kMaxRoms];
@@ -39,6 +41,10 @@ static gx_rom_scan_result g_scan_result;
 static gx_rom_scan_status g_scan_status = GX_ROM_SCAN_ROOT_ERROR;
 static GxVideoOutput g_video;
 static GxAudioOutput g_audio;
+static gx_xsdk_persistence g_persistence;
+static gx_xsdk_persistence_workspace g_persistence_workspace;
+static bool g_persistence_ready = false;
+static bool g_settings_saved_notice = false;
 static bool g_library_ready = false;
 static bool g_quit = false;
 static bool g_settings_page = false;
@@ -162,12 +168,64 @@ static void scan_rom_library()
     g_library_ready = status != GX_LAUNCHER_MODEL_INVALID_ARGUMENT;
 }
 
+static bool save_settings(bool force)
+{
+    gx_config_status status;
+
+    if (!g_persistence_ready)
+        return false;
+    if (!force && !gx_xsdk_persistence_is_dirty(&g_persistence))
+        return true;
+
+    status = gx_xsdk_persistence_save(&g_persistence);
+    if (status == GX_CONFIG_OK) {
+        g_settings_saved_notice = true;
+        std::printf("[Genesis] Settings saved to %s\\n", kSettingsPath);
+        return true;
+    }
+
+    g_settings_saved_notice = false;
+    std::printf("[Genesis] Settings save failed (%d)\\n",
+                static_cast<int>(status));
+    return false;
+}
+
+static void mark_settings_dirty()
+{
+    if (g_persistence_ready) {
+        gx_xsdk_persistence_mark_dirty(&g_persistence);
+        g_settings_saved_notice = false;
+    }
+}
+
+static void load_settings()
+{
+    gx_config_status status;
+
+    if (!gx_xsdk_persistence_init(
+            &g_persistence, &g_host, kSettingsPath,
+            &g_persistence_workspace)) {
+        std::printf("[Genesis] Settings persistence initialization failed\\n");
+        return;
+    }
+
+    g_persistence_ready = true;
+    status = gx_xsdk_persistence_load(&g_persistence);
+    if (status == GX_CONFIG_RECOVERED_BACKUP) {
+        std::printf("[Genesis] Settings recovered from backup\\n");
+    } else if (status != GX_CONFIG_OK && status != GX_CONFIG_NOT_FOUND) {
+        std::printf("[Genesis] Settings load failed (%d); defaults retained\\n",
+                    static_cast<int>(status));
+    }
+}
+
 static bool start_selected_rom()
 {
     const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
     if (entry == nullptr)
         return false;
 
+    (void)save_settings(false);
     if (gx_libretro_host_load_game(&g_host, entry->path) != GX_LIBRETRO_HOST_OK)
         return false;
 
@@ -182,10 +240,15 @@ static void process_launcher_input()
     const uint16_t pressed =
         static_cast<uint16_t>(buttons & ~g_previous_buttons);
 
-    if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER)
+    if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER) {
+        const bool leaving_settings = g_settings_page;
         g_settings_page = !g_settings_page;
+        if (leaving_settings)
+            (void)save_settings(false);
+    }
 
     if (pressed & INPUT_GAMEPAD_BACK) {
+        (void)save_settings(false);
         if (g_settings_page)
             g_settings_page = false;
         else
@@ -201,8 +264,11 @@ static void draw_header()
     ImGui::SetCursorPos(ImVec2(26.0f, 17.0f));
     ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f), "GENESIS PLUS GX");
     ImGui::SameLine(300.0f);
-    if (ImGui::Button("ИГРЫ", ImVec2(120.0f, 42.0f)))
+    if (ImGui::Button("ИГРЫ", ImVec2(120.0f, 42.0f))) {
+        if (g_settings_page)
+            (void)save_settings(false);
         g_settings_page = false;
+    }
     ImGui::SameLine();
     if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f)))
         g_settings_page = true;
@@ -326,8 +392,10 @@ static void draw_settings()
                     const bool selected =
                         adapter->states[i].selected_value == value;
                     if (ImGui::Selectable(value_text, selected)) {
-                        (void)gx_libretro_host_set_option(
-                            &g_host, source->key, source->values[value]);
+                        if (gx_libretro_host_set_option(
+                                &g_host, source->key, source->values[value]) ==
+                            GX_CORE_SETTINGS_OK)
+                            mark_settings_dirty();
                     }
                     if (selected)
                         ImGui::SetItemDefaultFocus();
@@ -342,6 +410,11 @@ static void draw_settings()
         }
     }
 
+    ImGui::Separator();
+    if (ImGui::Button("СОХРАНИТЬ НАСТРОЙКИ", ImVec2(280.0f, 48.0f)))
+        (void)save_settings(true);
+    if (g_settings_saved_notice)
+        ImGui::SameLine(), ImGui::TextDisabled("Сохранено");
     ImGui::TextDisabled("Крестовина — навигация    A — выбор    LB — игры");
     ImGui::EndChild();
 }
@@ -408,6 +481,7 @@ static void draw_game()
 
 static void shutdown_runtime()
 {
+    (void)save_settings(false);
     if (g_core_ready) {
         gx_libretro_host_deinit(&g_host);
         g_core_ready = false;
@@ -482,6 +556,7 @@ int main()
     }
     g_core_ready = true;
 
+    load_settings();
     scan_rom_library();
 
     while (!g_quit) {
