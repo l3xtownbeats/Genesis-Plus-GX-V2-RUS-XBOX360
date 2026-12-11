@@ -48,7 +48,7 @@ bool GxAudioOutput::init()
         return false;
 
     audio_open_ = true;
-    running_ = true;
+    __atomic_store_n(&running_, 1U, __ATOMIC_RELEASE);
 
     const NTSTATUS status = xsdk_thread_create(
         &thread_,
@@ -56,7 +56,7 @@ bool GxAudioOutput::init()
         &GxAudioOutput::feeder_entry,
         this);
     if (!NT_SUCCESS(status)) {
-        running_ = false;
+        __atomic_store_n(&running_, 0U, __ATOMIC_RELEASE);
         xsdk_audio_close();
         audio_open_ = false;
         thread_ = 0U;
@@ -72,7 +72,7 @@ void GxAudioOutput::shutdown()
     if (!initialized_ && !audio_open_)
         return;
 
-    running_ = false;
+    __atomic_store_n(&running_, 0U, __ATOMIC_RELEASE);
     if (audio_open_) {
         xsdk_audio_close();
         audio_open_ = false;
@@ -196,11 +196,11 @@ uint32_t GxAudioOutput::feeder_entry(void *context)
 
 uint32_t GxAudioOutput::feeder_loop()
 {
-    while (running_) {
+    while (__atomic_load_n(&running_, __ATOMIC_ACQUIRE) != 0U) {
         float *output = nullptr;
         const NTSTATUS status = xsdk_audio_next_frame(50U, &output);
 
-        if (!running_)
+        if (__atomic_load_n(&running_, __ATOMIC_ACQUIRE) == 0U)
             break;
         if (status == STATUS_IO_TIMEOUT)
             continue;
