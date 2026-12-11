@@ -51,6 +51,7 @@ gx_config_status gx_frontend_settings_codec_collect(
     };
     const gx_video_settings *video;
     size_t override_count = 0U;
+    size_t export_capacity;
     size_t i;
     bool truncated = false;
 
@@ -94,10 +95,21 @@ gx_config_status gx_frontend_settings_codec_collect(
     }
 
     if (gx_libretro_host_get_options(host) != NULL) {
+        export_capacity = core_workspace_capacity;
+        if (export_capacity > core_key_capacity)
+            export_capacity = core_key_capacity;
+        if (export_capacity > pair_capacity -
+                                  GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT)
+            export_capacity = pair_capacity -
+                              GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT;
+        if (export_capacity >
+            GX_CONFIG_MAX_PAIRS - GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT)
+            export_capacity =
+                GX_CONFIG_MAX_PAIRS - GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT;
+
         override_count = gx_libretro_host_export_option_overrides(
-            host, core_workspace, core_workspace_capacity, &truncated);
+            host, core_workspace, export_capacity, &truncated);
         if (truncated || override_count > core_key_capacity ||
-            (override_count > 0U && core_key_storage == NULL) ||
             override_count + GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT >
                 pair_capacity) {
             if (report != NULL)
