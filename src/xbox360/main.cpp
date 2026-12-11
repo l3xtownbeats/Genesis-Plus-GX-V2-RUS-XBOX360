@@ -19,6 +19,7 @@ extern "C" {
 #include "libretro_static_core_bindings.h"
 #include "launcher_model.h"
 #include "rom_catalog.h"
+#include "settings_menu.h"
 }
 
 namespace {
@@ -32,6 +33,9 @@ constexpr const char *kSaveRoot = "game:/saves";
 constexpr const char *kSettingsPath = "game:/settings.cfg";
 
 static gx_libretro_host g_host;
+static gx_settings_menu g_settings_menu;
+static int16_t g_settings_previous_stick_x = 0;
+static int16_t g_settings_previous_stick_y = 0;
 static gx_rom_entry g_rom_entries[kMaxRoms];
 static bool g_favorites[kMaxRoms];
 static uint64_t g_last_played[kMaxRoms];
@@ -233,6 +237,49 @@ static bool start_selected_rom()
     return true;
 }
 
+static void handle_settings_input(const INPUT_STATE &physical,
+                                  uint16_t pressed)
+{
+    gx_settings_menu_result result = GX_SETTINGS_MENU_NO_CHANGE;
+    const int16_t stick_x = physical.gamepad.thumb_lx;
+    const int16_t stick_y = physical.gamepad.thumb_ly;
+    bool moved = false;
+
+    if ((pressed & INPUT_GAMEPAD_DPAD_UP) != 0U ||
+        (stick_y > 18000 && g_settings_previous_stick_y <= 18000))
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_UP);
+    else if ((pressed & INPUT_GAMEPAD_DPAD_DOWN) != 0U ||
+             (stick_y < -18000 && g_settings_previous_stick_y >= -18000))
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_DOWN);
+    else if ((pressed & INPUT_GAMEPAD_DPAD_LEFT) != 0U ||
+             (stick_x < -18000 && g_settings_previous_stick_x >= -18000))
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_LEFT);
+    else if ((pressed & INPUT_GAMEPAD_DPAD_RIGHT) != 0U ||
+             (stick_x > 18000 && g_settings_previous_stick_x <= 18000))
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_RIGHT);
+    else if ((pressed & INPUT_GAMEPAD_A) != 0U)
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_CONFIRM);
+
+    if ((pressed & INPUT_GAMEPAD_B) != 0U) {
+        result = gx_settings_menu_handle_input(
+            &g_settings_menu, GX_SETTINGS_INPUT_BACK);
+        if (result == GX_SETTINGS_MENU_CLOSED) {
+            g_settings_page = false;
+            (void)save_settings(false);
+        }
+    }
+
+    (void)moved;
+    (void)result;
+    g_settings_previous_stick_x = stick_x;
+    g_settings_previous_stick_y = stick_y;
+}
+
 static void process_launcher_input()
 {
     const INPUT_STATE &physical = g_host.input.physical[0];
@@ -240,22 +287,25 @@ static void process_launcher_input()
     const uint16_t pressed =
         static_cast<uint16_t>(buttons & ~g_previous_buttons);
 
-    if (pressed & INPUT_GAMEPAD_LEFT_SHOULDER) {
+    if ((pressed & INPUT_GAMEPAD_LEFT_SHOULDER) != 0U) {
         const bool leaving_settings = g_settings_page;
         g_settings_page = !g_settings_page;
-        if (leaving_settings)
+        if (leaving_settings) {
             (void)save_settings(false);
+        } else {
+            (void)gx_settings_menu_show(&g_settings_menu);
+            g_settings_previous_stick_x = 0;
+            g_settings_previous_stick_y = 0;
+        }
     }
 
-    if (pressed & INPUT_GAMEPAD_BACK) {
-        (void)save_settings(false);
-        if (g_settings_page)
-            g_settings_page = false;
-        else
-            g_quit = true;
+    if (g_settings_page) {
+        handle_settings_input(physical, pressed);
+    } else if ((pressed & INPUT_GAMEPAD_BACK) != 0U) {
+        g_quit = true;
     }
 
-    /* ImGui owns D-pad navigation and A-button activation for the UI. */
+    /* Settings writes are deferred until an explicit exit/save point. */
     g_previous_buttons = buttons;
 }
 
@@ -367,112 +417,113 @@ static void draw_game_library()
     ImGui::EndChild();
 }
 
+static const char *settings_value_text(
+    const gx_settings_menu_item_view &item)
+{
+    if (item.value_text != nullptr && item.value_text[0] != '\0')
+        return item.value_text;
+    if (item.kind == GX_SETTINGS_ITEM_SUBMENU)
+        return "ОТКРЫТЬ  ›";
+    if (item.kind == GX_SETTINGS_ITEM_ACTION)
+        return "ВЫПОЛНИТЬ  ›";
+    if (!item.enabled)
+        return "НЕДОСТУПНО";
+    return "";
+}
+
 static void draw_settings()
 {
     draw_header();
-    ImGui::SetCursorPos(ImVec2(28.0f, 90.0f));
-    ImGui::BeginChild("##settings-content", ImVec2(1220.0f, 550.0f), true);
-    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "НАСТРОЙКИ ЭМУЛЯТОРА");
+    ImGui::SetCursorPos(ImVec2(24.0f, 86.0f));
+    ImGui::BeginChild("##settings-shell", ImVec2(1232.0f, 570.0f), true);
+
+    const gx_settings_page_id page =
+        gx_settings_menu_current_page(&g_settings_menu);
+    const std::size_t count = gx_settings_menu_item_count(&g_settings_menu);
+    const std::size_t selected =
+        gx_settings_menu_selected_index(&g_settings_menu);
+    gx_settings_menu_item_view selected_item = {};
+    const bool has_selected =
+        count > 0U &&
+        gx_settings_menu_get_item(&g_settings_menu, selected, &selected_item);
+
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f),
+                       "НАСТРОЙКИ  /  %s",
+                       gx_settings_menu_page_title(page));
     ImGui::Separator();
 
-    const gx_video_settings *video_settings =
-        gx_libretro_host_get_video_settings(&g_host);
-    if (video_settings != nullptr) {
-        ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "ЭКРАН");
-        const char *aspect_label =
-            gx_video_settings_aspect_label(video_settings->aspect);
-        if (ImGui::BeginCombo("Соотношение сторон",
-                              aspect_label != nullptr ? aspect_label : "—")) {
-            const bool aspect_4_3 =
-                video_settings->aspect == GX_VIDEO_ASPECT_4_3;
-            if (ImGui::Selectable("4:3 — оригинальный формат", aspect_4_3)) {
-                if (gx_libretro_host_set_video_aspect(
-                        &g_host, GX_VIDEO_ASPECT_4_3))
-                    mark_settings_dirty();
-            }
-            if (aspect_4_3)
-                ImGui::SetItemDefaultFocus();
+    ImGui::BeginChild("##settings-list", ImVec2(680.0f, 454.0f), true);
+    for (std::size_t i = 0U; i < count; ++i) {
+        gx_settings_menu_item_view item = {};
+        if (!gx_settings_menu_get_item(&g_settings_menu, i, &item))
+            continue;
 
-            const bool aspect_16_9 =
-                video_settings->aspect == GX_VIDEO_ASPECT_16_9;
-            if (ImGui::Selectable("16:9 — широкий экран", aspect_16_9)) {
-                if (gx_libretro_host_set_video_aspect(
-                        &g_host, GX_VIDEO_ASPECT_16_9))
-                    mark_settings_dirty();
-            }
-            if (aspect_16_9)
-                ImGui::SetItemDefaultFocus();
-            ImGui::EndCombo();
-        }
-
-        bool smoothing = video_settings->smoothing_enabled;
-        if (ImGui::Checkbox("Сглаживание (Linear)", &smoothing)) {
-            if (gx_libretro_host_set_video_smoothing(&g_host, smoothing))
-                mark_settings_dirty();
-        }
-
-        ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "УПРАВЛЕНИЕ");
-        int deadzone = static_cast<int>(
-            gx_libretro_host_get_stick_deadzone(&g_host));
-        if (ImGui::SliderInt("Мёртвая зона стиков", &deadzone, 0, 50, "%d%%")) {
-            if (gx_libretro_host_set_stick_deadzone(
-                    &g_host, static_cast<unsigned>(deadzone)))
-                mark_settings_dirty();
-        }
-        ImGui::Separator();
-    }
-
-    const gx_libretro_core_options_adapter *adapter =
-        gx_libretro_host_get_options(&g_host);
-    if (adapter == nullptr || gx_libretro_core_options_count(adapter) == 0U) {
-        ImGui::TextDisabled("Ядро не передало параметры.");
-    } else {
-        for (std::size_t i = 0U; i < gx_libretro_core_options_count(adapter); ++i) {
-            const gx_core_setting_source *source =
-                gx_core_settings_get_source(&adapter->model, i);
-            if (source == nullptr || source->key == nullptr)
-                continue;
-
-            const char *current =
-                gx_core_settings_get_value_label(&adapter->model, i);
-            ImGui::PushID(static_cast<int>(i));
-            if (ImGui::BeginCombo(source->label != nullptr ? source->label : source->key,
-                                  current != nullptr ? current : "—")) {
-                for (std::size_t value = 0U; value < source->value_count; ++value) {
-                    const char *value_text =
-                        source->value_labels != nullptr &&
-                        source->value_labels[value] != nullptr
-                            ? source->value_labels[value]
-                            : source->values[value];
-                    const bool selected =
-                        adapter->states[i].selected_value == value;
-                    if (ImGui::Selectable(value_text, selected)) {
-                        if (gx_libretro_host_set_option(
-                                &g_host, source->key, source->values[value]) ==
-                            GX_CORE_SETTINGS_OK)
-                            mark_settings_dirty();
-                    }
-                    if (selected)
-                        ImGui::SetItemDefaultFocus();
-                }
-                ImGui::EndCombo();
-            }
-            if (source->description != nullptr &&
-                source->description[0] != '\0')
-                ImGui::TextDisabled("%s", source->description);
+        if (item.kind == GX_SETTINGS_ITEM_SEPARATOR) {
             ImGui::Separator();
-            ImGui::PopID();
+            continue;
         }
+
+        char row[512];
+        const char *value = settings_value_text(item);
+        std::snprintf(row, sizeof(row), "%s%s%s",
+                      item.label != nullptr ? item.label : "Параметр",
+                      value[0] != '\0' ? "     " : "",
+                      value);
+        ImGui::PushID(static_cast<int>(i));
+        if (!item.enabled)
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.48f);
+        ImGui::Selectable(row, i == selected,
+                          ImGuiSelectableFlags_SpanAvailWidth,
+                          ImVec2(0.0f, 48.0f));
+        if (!item.enabled)
+            ImGui::PopStyleVar();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+    ImGui::BeginChild("##settings-description", ImVec2(514.0f, 454.0f), true);
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f), "ОПИСАНИЕ");
+    ImGui::Separator();
+    if (has_selected) {
+        ImGui::TextWrapped("%s",
+            selected_item.label != nullptr ? selected_item.label : "");
+        ImGui::Spacing();
+        if (selected_item.value_text != nullptr &&
+            selected_item.value_text[0] != '\0') {
+            ImGui::TextColored(ImVec4(0.91f, 0.78f, 0.54f, 1.0f),
+                               "%s", selected_item.value_text);
+            ImGui::Spacing();
+        }
+        if (selected_item.help != nullptr)
+            ImGui::TextWrapped("%s", selected_item.help);
+        if (!selected_item.enabled) {
+            ImGui::Spacing();
+            ImGui::TextDisabled("Этот параметр недоступен в текущем режиме.");
+        }
+    } else {
+        ImGui::TextDisabled("В этом разделе пока нет доступных параметров.");
     }
 
     ImGui::Separator();
-    if (ImGui::Button("СОХРАНИТЬ НАСТРОЙКИ", ImVec2(280.0f, 48.0f)))
-        (void)save_settings(true);
-    if (g_settings_saved_notice) {
-        ImGui::SameLine();
-        ImGui::TextDisabled("Сохранено");
+    if (gx_settings_menu_confirmation_pending(&g_settings_menu)) {
+        ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.35f, 1.0f),
+                           "%s",
+                           gx_settings_menu_confirmation_title(&g_settings_menu));
+        ImGui::TextWrapped("%s",
+            gx_settings_menu_confirmation_message(&g_settings_menu));
+        ImGui::TextDisabled("A — подтвердить    B — отменить");
+    } else if (g_settings_saved_notice) {
+        ImGui::TextDisabled("Настройки сохранены.");
+    } else {
+        ImGui::TextDisabled(
+            "Изменения применяются сразу и сохраняются при выходе из настроек.");
     }
-    ImGui::TextDisabled("Крестовина — навигация    A — выбор    LB — игры");
+    ImGui::EndChild();
+
+    ImGui::Separator();
+    ImGui::TextDisabled(
+        "↑/↓ или левый стик — выбор    ←/→ — изменить    A — открыть/применить    B — назад    LB — игры");
     ImGui::EndChild();
 }
 
@@ -620,6 +671,9 @@ int main()
     g_core_ready = true;
 
     load_settings();
+    gx_settings_menu_init(&g_settings_menu, &g_host,
+                          [](void *) { mark_settings_dirty(); }, nullptr);
+    (void)gx_settings_menu_show(&g_settings_menu);
     scan_rom_library();
 
     while (!g_quit) {
@@ -630,6 +684,11 @@ int main()
         }
 
         (void)g_video.upload_pending();
+
+        if (g_settings_page)
+            ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+        else
+            ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 
         if (g_host.input.sampled)
             ImGui_ImplXsdk_ProcessGamepad(&g_host.input.physical[0].gamepad);
