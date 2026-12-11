@@ -13,7 +13,6 @@ on:
       - 'src/settings/config_store.*'
       - 'tests/config_store_test.c'
       - 'src/platform/libretro_core_options_adapter.*'
-      - 'src/platform/xsdk_input.*'
       - 'tests/**'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
