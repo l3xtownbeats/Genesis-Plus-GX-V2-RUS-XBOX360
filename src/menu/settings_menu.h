@@ -60,6 +60,7 @@ typedef struct gx_settings_menu_item_view {
     const char *label;
     const char *help;
     const char *value_text;
+    const char *suffix;
     const char *const *choice_values;
     const char *const *choice_labels;
     size_t choice_count;
