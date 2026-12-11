@@ -76,6 +76,8 @@ gx_libretro_host_status gx_libretro_host_init(
     host->pixel_format = RETRO_PIXEL_FORMAT_0RGB1555;
     gx_xsdk_input_init(&host->input);
     gx_video_settings_init(&host->video_settings);
+    host->ui_theme = 0U; /* NOIR / CHAMPAGNE */
+    host->ui_scale = 0U; /* Standard */
     gx_active_host = host;
 
     host->core.set_environment(gx_libretro_host_environment);
