@@ -91,6 +91,13 @@ add_executable(genesis_plus_gx_xbox360
 set_source_files_properties(${GENESIS_LIBRETRO_COMMON_SOURCES} PROPERTIES
     COMPILE_DEFINITIONS "USE_LIBRETRO_VFS;__LIBRETRO__;fseeko=fseek;ftello=ftell")
 
+# The pinned libretro-common conversion helper ignores code-page arguments on
+# non-Windows targets. Keep -Werror for the project, suppress only this upstream
+# source's platform-specific unused-parameter warning.
+set_source_files_properties(
+    "${GENESIS_LIBRETRO_COMMON_DIR}/encodings/encoding_utf.c"
+    PROPERTIES COMPILE_OPTIONS "-Wno-unused-parameter")
+
 target_include_directories(genesis_plus_gx_xbox360 PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../input"
