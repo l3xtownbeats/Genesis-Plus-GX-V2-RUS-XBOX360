@@ -104,6 +104,26 @@ bool gx_libretro_host_quick_menu_open(const gx_libretro_host *host);
 bool gx_libretro_host_core_input_blocked(const gx_libretro_host *host);
 const gx_libretro_core_options_adapter *gx_libretro_host_get_options(
     const gx_libretro_host *host);
+const char *gx_libretro_host_get_option(
+    const gx_libretro_host *host, const char *key);
+gx_core_settings_status gx_libretro_host_set_option(
+    gx_libretro_host *host, const char *key, const char *value);
+gx_core_settings_status gx_libretro_host_cycle_option(
+    gx_libretro_host *host, size_t index, int delta);
+gx_core_settings_status gx_libretro_host_reset_options_category(
+    gx_libretro_host *host, const char *category);
+gx_core_settings_status gx_libretro_host_reset_all_options(
+    gx_libretro_host *host);
+size_t gx_libretro_host_export_option_overrides(
+    const gx_libretro_host *host,
+    gx_core_setting_override *overrides,
+    size_t capacity,
+    bool *truncated);
+gx_core_settings_status gx_libretro_host_import_option_overrides(
+    gx_libretro_host *host,
+    const gx_core_setting_override *overrides,
+    size_t override_count,
+    gx_core_settings_import_report *report);
 const gx_xsdk_input *gx_libretro_host_get_input(const gx_libretro_host *host);
 
 #ifdef __cplusplus
