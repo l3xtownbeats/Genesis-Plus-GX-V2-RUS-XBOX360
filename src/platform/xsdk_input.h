@@ -36,6 +36,9 @@ unsigned gx_xsdk_input_get_deadzone(const gx_xsdk_input *input);
  */
 gx_quick_menu_event gx_xsdk_input_poll(gx_xsdk_input *input);
 
+/* Samples both pads for launcher UI without arming the in-game L3+R3 chord. */
+void gx_xsdk_input_poll_frontend(gx_xsdk_input *input);
+
 /* Cached state accessors; neither function performs another XInput poll. */
 const gx_libretro_pad_state *gx_xsdk_input_port(const gx_xsdk_input *input,
                                                 unsigned port);
