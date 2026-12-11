@@ -58,6 +58,8 @@ static gx_settings_menu g_settings_menu;
 static char g_rom_search[GX_LAUNCHER_SEARCH_MAX] = {};
 static int g_settings_repeat_direction = 0;
 static unsigned g_settings_repeat_frames = 0U;
+static unsigned g_settings_chord_hold_frames = 0U;
+static bool g_settings_chord_latched = false;
 static gx_rom_entry g_rom_entries[kMaxRoms];
 static bool g_favorites[kMaxRoms];
 static uint64_t g_last_played[kMaxRoms];
@@ -371,10 +373,25 @@ static void process_launcher_input()
     const uint16_t pressed =
         static_cast<uint16_t>(buttons & ~g_previous_buttons);
 
-    /* Start/Pause is a settings shortcut on the launcher only. During gameplay
-     * it remains a Genesis controller button and is never intercepted here. */
-    if ((pressed & (INPUT_GAMEPAD_LEFT_SHOULDER | INPUT_GAMEPAD_START)) != 0U)
+    /* START opens settings immediately. Holding both stick clicks (L3+R3)
+     * is the alternate launcher shortcut; require a short hold and trigger
+     * only once until both sticks are released. Gameplay input is untouched. */
+    if ((pressed & INPUT_GAMEPAD_START) != 0U)
         toggle_launcher_settings();
+
+    const uint16_t stick_clicks = INPUT_GAMEPAD_LEFT_THUMB |
+                                  INPUT_GAMEPAD_RIGHT_THUMB;
+    if ((buttons & stick_clicks) == stick_clicks) {
+        if (g_settings_chord_hold_frames < 12U)
+            ++g_settings_chord_hold_frames;
+        if (g_settings_chord_hold_frames >= 12U && !g_settings_chord_latched) {
+            toggle_launcher_settings();
+            g_settings_chord_latched = true;
+        }
+    } else {
+        g_settings_chord_hold_frames = 0U;
+        g_settings_chord_latched = false;
+    }
 
     if (g_settings_page) {
         handle_settings_input(physical, pressed);
@@ -574,7 +591,7 @@ static void draw_game_library()
     }
     ImGui::Separator();
     ImGui::TextDisabled("A  ЗАПУСК   X  ИЗБРАННОЕ");
-    ImGui::TextDisabled("Y  СОРТИРОВКА   LB / START  НАСТРОЙКИ");
+    ImGui::TextDisabled("Y  СОРТИРОВКА   START / УДЕРЖИВАТЬ L3+R3  НАСТРОЙКИ");
     ImGui::EndChild();
 }
 
@@ -686,7 +703,7 @@ static void draw_settings()
 
     ImGui::Separator();
     ImGui::TextDisabled(
-        "Стики / крестовина — выбор и изменение    A — открыть/применить    B — назад    LB / START — игры");
+        "Стики / крестовина — выбор и изменение    A — открыть/применить    B — назад    START / L3+R3 — игры");
     ImGui::EndChild();
 }
 
