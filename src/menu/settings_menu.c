@@ -101,7 +101,7 @@ static const char *gx_page_title(gx_settings_page_id page)
     case GX_SETTINGS_PAGE_CONTROLS: return "Управление";
     case GX_SETTINGS_PAGE_GAME_SAVES: return "Игра и сохранения";
     case GX_SETTINGS_PAGE_SYSTEM: return "Система";
-    default: return "Settings";
+    default: return "Настройки";
     }
 }
 
@@ -557,7 +557,8 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
     }
 
     if (strcmp(item.id, "display.aspect") == 0) {
-        const int next = (item.value + (direction >= 0 ? 1 : 1)) % 2;
+        const int delta = direction < 0 ? -1 : 1;
+        const int next = (item.value + delta + 2) % 2;
         if (gx_libretro_host_set_video_aspect(
                 menu->host, next == 0 ? GX_VIDEO_ASPECT_4_3
                                       : GX_VIDEO_ASPECT_16_9)) {
