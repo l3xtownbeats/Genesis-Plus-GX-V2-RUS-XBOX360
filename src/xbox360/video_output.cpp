@@ -95,9 +95,13 @@ bool GxVideoOutput::convert_row(uint32_t *destination,
         const uint16_t *pixels = static_cast<const uint16_t *>(source);
         for (unsigned x = 0U; x < width; ++x) {
             const uint16_t value = pixels[x];
-            const uint32_t red = ((value >> 11U) & 0x1FU) * 255U / 31U;
-            const uint32_t green = ((value >> 5U) & 0x3FU) * 255U / 63U;
-            const uint32_t blue = (value & 0x1FU) * 255U / 31U;
+            const uint32_t red5 = (value >> 11U) & 0x1FU;
+            const uint32_t green6 = (value >> 5U) & 0x3FU;
+            const uint32_t blue5 = value & 0x1FU;
+            /* Exact 5/6-bit expansion via bit replication, without slow divides. */
+            const uint32_t red = (red5 << 3U) | (red5 >> 2U);
+            const uint32_t green = (green6 << 2U) | (green6 >> 4U);
+            const uint32_t blue = (blue5 << 3U) | (blue5 >> 2U);
             destination[x] = 0xFF000000U | (red << 16U) |
                              (green << 8U) | blue;
         }
