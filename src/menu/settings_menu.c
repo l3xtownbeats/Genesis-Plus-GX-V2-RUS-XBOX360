@@ -259,6 +259,71 @@ size_t gx_settings_menu_item_count(const gx_settings_menu *menu)
     return static_count + gx_core_option_count_for_page(menu, page);
 }
 
+static const char *gx_core_option_label_ru(const char *key,
+                                                 const char *fallback)
+{
+    if (key == NULL)
+        return fallback;
+
+    if (strcmp(key, "genesis_plus_gx_system_hw") == 0)
+        return "Эмулируемая система";
+    if (strcmp(key, "genesis_plus_gx_region_detect") == 0)
+        return "Регион системы";
+    if (strcmp(key, "genesis_plus_gx_vdp_mode") == 0)
+        return "Режим видеопроцессора (VDP)";
+    if (strcmp(key, "genesis_plus_gx_bios") == 0)
+        return "Загрузочный BIOS";
+    if (strcmp(key, "genesis_plus_gx_aspect_ratio") == 0)
+        return "Соотношение сторон ядра";
+    if (strcmp(key, "genesis_plus_gx_overscan") == 0)
+        return "Границы изображения (Overscan)";
+    if (strcmp(key, "genesis_plus_gx_left_border") == 0)
+        return "Скрыть боковые поля Master System";
+    if (strcmp(key, "genesis_plus_gx_blargg_ntsc_filter") == 0)
+        return "Фильтр NTSC (Blargg)";
+    return fallback;
+}
+
+static const char *gx_core_option_value_ru(const char *key,
+                                           const char *value,
+                                           const char *fallback)
+{
+    if (value == NULL)
+        return fallback;
+
+    if (strcmp(value, "auto") == 0)
+        return "Авто";
+    if (strcmp(value, "disabled") == 0)
+        return "Выкл.";
+    if (strcmp(value, "enabled") == 0)
+        return "Вкл.";
+
+    if (key != NULL &&
+        strcmp(key, "genesis_plus_gx_region_detect") == 0) {
+        if (strcmp(value, "ntsc-u") == 0) return "NTSC-U";
+        if (strcmp(value, "ntsc-j") == 0) return "NTSC-J";
+        if (strcmp(value, "pal") == 0) return "PAL";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_vdp_mode") == 0) {
+        if (strcmp(value, "60hz") == 0) return "NTSC — 60 Гц";
+        if (strcmp(value, "50hz") == 0) return "PAL — 50 Гц";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_aspect_ratio") == 0) {
+        if (strcmp(value, "NTSC PAR") == 0) return "NTSC PAR";
+        if (strcmp(value, "PAL PAR") == 0) return "PAL PAR";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_overscan") == 0) {
+        if (strcmp(value, "top/bottom") == 0) return "Сверху / снизу";
+        if (strcmp(value, "left/right") == 0) return "Слева / справа";
+        if (strcmp(value, "full") == 0) return "Полный";
+    }
+
+    return fallback != NULL ? fallback : value;
+}
+
 static bool gx_host_ready(const gx_settings_menu *menu)
 {
     return menu != NULL && menu->host != NULL && menu->host->initialized;
@@ -379,15 +444,18 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
 
             item->kind = GX_SETTINGS_ITEM_CHOICE;
             item->id = core_source->key;
-            item->label = gx_libretro_core_options_get_label(adapter,
-                                                              option_index);
+            item->label = gx_core_option_label_ru(
+                core_source->key,
+                gx_libretro_core_options_get_label(adapter, option_index));
             item->help = core_source->description;
             item->choice_values = core_source->values;
             item->choice_labels = core_source->value_labels;
             item->choice_count = core_source->value_count;
             item->value = (int)adapter->model.states[option_index].selected_value;
-            item->value_text = gx_libretro_core_options_get_value_label(
-                adapter, option_index);
+            item->value_text = gx_core_option_value_ru(
+                core_source->key,
+                gx_core_settings_get_value(&adapter->model, core_source->key),
+                gx_libretro_core_options_get_value_label(adapter, option_index));
             item->enabled = gx_host_ready(menu) && core_source->value_count > 0U;
             item->from_core = true;
             item->core_option_index = option_index;
