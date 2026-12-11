@@ -550,7 +550,7 @@ static void draw_game_library()
         ImGui::TextWrapped("Каталог Roms не найден: %s", kRomRoot);
         ImGui::TextDisabled("Создайте папку Roms рядом с эмулятором.");
     } else if (g_library.view_count == 0U) {
-        if (g_rom_search[0] != '\\0')
+        if (g_rom_search[0] != '\0')
             ImGui::TextDisabled("По запросу ничего не найдено.");
         else if (g_library.filter == GX_LAUNCHER_FILTER_RECENT)
             ImGui::TextDisabled("Запущенные игры появятся здесь.");
