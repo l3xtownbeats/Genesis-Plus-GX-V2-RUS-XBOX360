@@ -86,6 +86,8 @@ static bool g_video_ready = false;
 static bool g_audio_ready = false;
 static bool g_imgui_context_ready = false;
 static bool g_imgui_backend_ready = false;
+static ImGuiStyle g_base_style;
+static bool g_base_style_ready = false;
 static bool g_core_ready = false;
 
 static void video_callback(void *, const void *data, unsigned width,
@@ -172,7 +174,57 @@ static void setup_style()
     style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.82f, 0.69f, 0.43f, 1.0f);
     style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.94f, 0.79f, 0.53f, 1.0f);
     style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.88f, 0.73f, 0.46f, 0.95f);
+    g_base_style = style;
+    g_base_style_ready = true;
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+}
+
+static void apply_menu_style()
+{
+    if (!g_base_style_ready || !g_host.initialized)
+        return;
+
+    ImGuiStyle &style = ImGui::GetStyle();
+    ImGuiIO &io = ImGui::GetIO();
+    const unsigned theme = g_host.ui_theme <= 2U ? g_host.ui_theme : 0U;
+    const unsigned scale = g_host.ui_scale <= 2U ? g_host.ui_scale : 0U;
+    const float scale_factor = scale == 1U ? 0.90f : (scale == 2U ? 1.12f : 1.0f);
+
+    style = g_base_style;
+    style.ScaleAllSizes(scale_factor);
+    io.FontGlobalScale = scale_factor;
+
+    if (theme == 1U) {
+        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.025f, 0.045f, 0.075f, 1.0f);
+        style.Colors[ImGuiCol_ChildBg] = ImVec4(0.045f, 0.075f, 0.115f, 1.0f);
+        style.Colors[ImGuiCol_PopupBg] = ImVec4(0.045f, 0.075f, 0.115f, 0.98f);
+        style.Colors[ImGuiCol_FrameBg] = ImVec4(0.075f, 0.12f, 0.18f, 1.0f);
+        style.Colors[ImGuiCol_Button] = ImVec4(0.09f, 0.16f, 0.23f, 1.0f);
+        style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.12f, 0.31f, 0.43f, 1.0f);
+        style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.10f, 0.40f, 0.55f, 1.0f);
+        style.Colors[ImGuiCol_Header] = ImVec4(0.08f, 0.17f, 0.25f, 1.0f);
+        style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.10f, 0.29f, 0.40f, 1.0f);
+        style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.10f, 0.39f, 0.52f, 1.0f);
+        style.Colors[ImGuiCol_CheckMark] = ImVec4(0.35f, 0.76f, 0.92f, 1.0f);
+        style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.35f, 0.76f, 0.92f, 1.0f);
+        style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.55f, 0.86f, 0.96f, 1.0f);
+        style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.35f, 0.76f, 0.92f, 0.95f);
+    } else if (theme == 2U) {
+        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.035f, 0.050f, 0.050f, 1.0f);
+        style.Colors[ImGuiCol_ChildBg] = ImVec4(0.055f, 0.075f, 0.070f, 1.0f);
+        style.Colors[ImGuiCol_PopupBg] = ImVec4(0.055f, 0.075f, 0.070f, 0.98f);
+        style.Colors[ImGuiCol_FrameBg] = ImVec4(0.085f, 0.12f, 0.105f, 1.0f);
+        style.Colors[ImGuiCol_Button] = ImVec4(0.10f, 0.15f, 0.13f, 1.0f);
+        style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.12f, 0.29f, 0.21f, 1.0f);
+        style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.15f, 0.40f, 0.29f, 1.0f);
+        style.Colors[ImGuiCol_Header] = ImVec4(0.08f, 0.16f, 0.12f, 1.0f);
+        style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.10f, 0.28f, 0.19f, 1.0f);
+        style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.14f, 0.38f, 0.26f, 1.0f);
+        style.Colors[ImGuiCol_CheckMark] = ImVec4(0.40f, 0.78f, 0.57f, 1.0f);
+        style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.40f, 0.78f, 0.57f, 1.0f);
+        style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.56f, 0.88f, 0.68f, 1.0f);
+        style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.40f, 0.78f, 0.57f, 0.95f);
+    }
 }
 
 static bool setup_core()
@@ -875,6 +927,7 @@ int main()
         if (!gx_libretro_host_is_loaded(&g_host))
             process_launcher_input();
 
+        apply_menu_style();
         ImGui_ImplXsdk_NewFrame(g_width, g_height);
         ImGui::NewFrame();
         if (gx_libretro_host_is_loaded(&g_host))
