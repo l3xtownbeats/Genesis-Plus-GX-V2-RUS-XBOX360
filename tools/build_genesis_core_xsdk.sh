@@ -99,6 +99,54 @@ make -C "$GENESIS_SOURCE_DIR" -f Makefile.libretro -j"$JOBS" \
 
 [[ -s "$CORE_ARCHIVE" ]] || die "Genesis Plus GX core archive was not produced"
 
+printf '== Compile every portable frontend module with the same real xSDK compiler\n'
+FRONTEND_OBJECT_DIR="$OUT_DIR/frontend-compile-smoke"
+mkdir -p "$FRONTEND_OBJECT_DIR"
+FRONTEND_SOURCES=(
+    src/input/quick_menu_hotkey.c
+    src/input/controller_mapping.c
+    src/graphics/shader_quality_policy.c
+    src/graphics/video_settings.c
+    src/launcher/rom_extension_filter.c
+    src/launcher/rom_catalog.c
+    src/launcher/launcher_model.c
+    src/settings/core_settings_model.c
+    src/settings/config_store.c
+    src/settings/frontend_settings_codec.c
+    src/platform/xsdk_input.c
+    src/platform/xsdk_storage.c
+    src/platform/xsdk_persistence.c
+    src/platform/libretro_core_options_adapter.c
+    src/platform/libretro_host.c
+    src/platform/libretro_static_core_bindings.c
+    src/menu/settings_menu.c
+)
+FRONTEND_OBJECTS=()
+: > "$OUT_DIR/frontend_compile_objects.txt"
+for source in "${FRONTEND_SOURCES[@]}"; do
+    object_name="${source//\//_}"
+    object_path="$FRONTEND_OBJECT_DIR/${object_name%.c}.o"
+    printf '   CC %s\n' "$source"
+    "$TARGET_CC" -std=c99 -Wall -Wextra -Wpedantic -Werror \
+        -mcpu=cell -fno-pic \
+        -I"$XSDK_SOURCE_DIR/include" \
+        -I"$GENESIS_SOURCE_DIR/libretro/libretro-common/include" \
+        -I"$ROOT_DIR/src/input" \
+        -I"$ROOT_DIR/src/launcher" \
+        -I"$ROOT_DIR/src/graphics" \
+        -I"$ROOT_DIR/src/settings" \
+        -I"$ROOT_DIR/src/platform" \
+        -I"$ROOT_DIR/src/menu" \
+        -c "$ROOT_DIR/$source" -o "$object_path"
+    FRONTEND_OBJECTS+=("$object_path")
+    printf '%s\n' "${object_name%.c}.o" >> "$OUT_DIR/frontend_compile_objects.txt"
+done
+FRONTEND_SMOKE_ARCHIVE="$OUT_DIR/frontend_compile_smoke.a"
+rm -f "$FRONTEND_SMOKE_ARCHIVE"
+"$TARGET_AR" rcs "$FRONTEND_SMOKE_ARCHIVE" "${FRONTEND_OBJECTS[@]}"
+"$TARGET_NM" -g --defined-only "$FRONTEND_SMOKE_ARCHIVE" \
+    > "$OUT_DIR/frontend_compile_symbols.txt"
+
 printf '== Audit the resulting static core archive\n'
 "$TARGET_AR" t "$CORE_ARCHIVE" > "$OUT_DIR/archive_members.txt"
 "$TARGET_NM" -g --defined-only "$CORE_ARCHIVE" > "$OUT_DIR/defined_symbols.txt"
@@ -117,6 +165,9 @@ fi
     printf 'xsdk_build_compat_patch_sha256=%s\n' "$(sha256sum "$XSC_UNROLL" | cut -d ' ' -f 1)"
     printf 'compiler=%s\n' "$("$TARGET_CC" --version | head -n 1)"
     printf 'archive_members=%s\n' "$(wc -l < "$OUT_DIR/archive_members.txt" | tr -d ' ')"
+    printf 'frontend_compile_units=%s\n' "${#FRONTEND_SOURCES[@]}"
+    printf 'frontend_compile_smoke=all_portable_frontend_C_modules_compiled_only_not_linked\n'
+    printf 'frontend_compile_smoke_archive_bytes=%s\n' "$(wc -c < "$FRONTEND_SMOKE_ARCHIVE" | tr -d ' ')"
     printf 'build_mode=static_core_only_not_xex\n'
     printf 'platform_selector=xenon (used for upstream source list/static archive rule only)\n'
     printf 'compiler_override=%s\n' "$TARGET_CC"
@@ -126,6 +177,8 @@ fi
 
 sha256sum "$CORE_ARCHIVE" "$OUT_DIR/archive_members.txt" \
     "$OUT_DIR/defined_symbols.txt" "$OUT_DIR/build_manifest.txt" \
+    "$OUT_DIR/frontend_compile_objects.txt" \
+    "$OUT_DIR/frontend_compile_symbols.txt" "$FRONTEND_SMOKE_ARCHIVE" \
     > "$OUT_DIR/SHA256SUMS"
 
 printf '\nPASS: Genesis Plus GX static core compiled with the pinned xSDK toolchain.\n'
