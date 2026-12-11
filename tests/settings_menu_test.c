@@ -216,6 +216,9 @@ static void test_core_options_are_inserted_into_matching_categories(void)
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
            GX_SETTINGS_MENU_VALUE_CHANGED);
     assert(host.options.states[1].selected_value == 1U);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_LEFT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.options.states[1].selected_value == 0U);
 
     /* Game & Saves page contains core system options. */
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_BACK) ==
