@@ -7,6 +7,8 @@
 #include <libretro.h>
 #include <xsdk/texture.h>
 
+#include "video_settings.h"
+
 struct ImVec2;
 
 class GxVideoOutput {
