@@ -1,64 +1,111 @@
 # Comfort UI upgrade — Genesis Plus GX Xbox 360
 
-## Goal
+## Main screen — two permanent sections
 
-Turn the existing RetroArch/XUI package into a controller-first console library. Keep the current Genesis Plus GX core, XEX and Xbox 360 rendering/input backend intact until a native buildable source tree is available. Reuse the interaction principles from l3xtownbeats/SMAS-Xbox-360, not its game-specific implementation.
+The main screen must show both navigation targets immediately:
 
-## Main screen: ROM library
+- **ИГРЫ** — the complete library read from the existing package ROM folder `game:\\roms` (the shipped archive currently contains three sample ROM files there). The list is visible directly on the home screen; do not make the player open a separate file browser just to see the library.
+- **НАСТРОЙКИ** — a first-class home-screen section reachable without launching a ROM. It contains global display, graphics, shader, audio, controller and interface settings.
 
-- Start in `game:\\Roms` (the package's `Roms` directory).
-- Enumerate supported Genesis/Mega Drive ROMs recursively; do not require users to add each game manually.
-- Show one unified alphabetized list, with folders, filename, optional cover, and a visible count.
-- Sort: A–Z (default), Z–A, recently played, file name, folder.
-- Filter/search by controller-friendly letter groups; clear filter with B.
-- Remember the last selected game and directory.
-- A launches; B goes up one directory; Y opens list/sort options; X opens per-game actions.
-- Empty/missing ROM directory must show a helpful message and a path hint, never a blank screen.
+Recommended layout: top-level tabs or two large focusable panels labelled **ИГРЫ** and **НАСТРОЙКИ**. Default focus is the selected game in the library. A dedicated settings shortcut remains visible at all times. The selected section and selected ROM are remembered.
+
+### Games section
+
+- Scan `game:\\roms` at startup and after “Обновить список”; tolerate directory-name case differences on FATX.
+- Display every supported ROM found in the folder, not a hardcoded list and not only the three sample games shipped in this archive.
+- Build the supported-extension list from the exact Genesis Plus GX core shipped in this XEX; do not list unrelated files.
+- Show one unified list with game title/filename, optional cover, and total count.
+- Sort A–Z by default; also Z–A, recently played, and folder/name.
+- Support controller-first letter search/filter, recently played and favourites.
+- A launches; D-pad navigates; LB/RB changes list page/filter; Y opens sort/filter; X opens per-game actions; B returns to the home sections.
+- Remember last selection and recent history. Missing/empty `roms` must show an actionable message and path, not a blank page.
+- Per-game actions: launch, favourite, view information, set individual display/shader profile, reset that game's overrides.
+
+### Settings section on the home screen
+
+This is global/default configuration and must be available while no ROM is running.
+
+1. **Экран**
+   - Aspect ratio: Original 4:3, 16:9, custom.
+   - Viewport scale: fit, integer/pixel-perfect, stretch.
+   - Custom width/height and X/Y position; safe area/overscan.
+   - Reset to safe defaults.
+2. **Графика и фильтры**
+   - Nearest/linear filtering and other modes only if this build exposes them.
+   - Shader preset browser using bundled Xbox 360-compatible `.cg` / `.cgp` content.
+   - Group presets by Pixel Perfect, CRT, NTSC, LCD, sharp/bicubic and performance.
+   - Preview/apply/revert; show “heavy” warning for multi-pass presets. Do not expose a preset as compatible until tested on this renderer.
+3. **Изображение**
+   - Gamma and any colour controls actually exposed by this build.
+4. **Звук**
+   - Resampler and audio options actually exposed by this build.
+5. **Управление**
+   - Controller mapping, hotkeys and deadzone only where the port exposes them.
+6. **Система**
+   - Save settings, restore defaults, rescan ROM directory, reset per-game overrides, return to dashboard.
+
+### Per-game settings
+
+Global settings are defaults. An individual game's X/context menu can create an override for that game. The resolution/aspect/shader settings chosen for one ROM must not unexpectedly change other ROMs. If per-content configuration is not supported by the existing runtime, implement it only after the source/runtime path is available; do not simulate profiles with unsupported config keys.
 
 ## In-game quick panel
 
-- SELECT / Back opens and closes the quick panel without unloading the running core or ROM.
-- If SELECT is also needed by the game/core, expose a configurable alternative chord (default proposal: hold Guide/Start for 1 second) and a remappable hotkey in Controls.
-- The panel pauses emulation while open and returns to the exact frame/state when closed.
-- D-pad/left stick navigates; A applies; B goes back; LB/RB switches categories; Y restores the current category defaults.
-- Show current values on the same row; preview changes immediately where the backend supports it.
-- Save changes explicitly with «Сохранить для этой игры» or «Сохранить глобально»; offer «Отменить изменения».
+- SELECT / Back opens and closes a compact quick panel over the running game, without unloading the core or ROM.
+- Because Back/Select may be an emulated Genesis control, the hotkey must be configurable and consumed before it reaches the emulated controller. Provide an alternative chord if necessary.
+- Pause emulation/audio cleanly while the panel is open; resume from the same state.
+- D-pad/left stick navigates; A applies; B goes back/closes; LB/RB changes categories; Y restores the current category defaults.
+- Provide quick access to aspect ratio, viewport size/position, shader preset, filtering, save/load state, rewind/fast-forward and return-to-game.
+- Show values on the selected row; live preview only for settings proven to be safely mutable.
+- Save per-game or global changes explicitly; provide Cancel/Revert.
 
-### Categories and order
+## Controller UX
 
-1. **Экран** — aspect ratio (4:3/16:9/custom), integer/fit/stretch scaling, horizontal/vertical position and size, safe area/overscan, reset viewport.
-2. **Фильтры** — nearest, bilinear, sharp/bicubic, HQx/xBR where supported; CRT light/medium/heavy; scanlines, curvature, mask; compatible Xbox 360 CG/CGP shader browser only.
-3. **Изображение** — brightness, contrast, saturation, gamma, color temperature.
-4. **Звук** — volume, mute, audio latency and resampler if exposed by this build.
-5. **Управление** — button mapping, hotkey assignment, deadzone, controller port; hotkey enable/disable.
-6. **Игра** — region/BIOS only if supported, rewind, fast-forward, save/load state, SRAM and per-game options.
-7. **Система** — save configuration, reset category, reset all, return to library, quit to dashboard.
+- A = confirm / launch selected ROM.
+- B = back / close submenu.
+- D-pad or left stick = move selection.
+- LB/RB = switch tabs or categories.
+- X = context actions for selected game or setting.
+- Y = sort/filter or reset the current setting, depending on screen.
+- SELECT / Back = in-game quick panel only; avoid stealing this button in normal game play.
+- All button meanings are displayed in a persistent footer/help bar and can be remapped where supported.
 
-## Persistence model
+## Persistence and safety
 
-- Global defaults in `retroarch.cfg`.
-- Per-game overrides keyed by normalized ROM basename/CRC when supported by this RetroArch build.
-- Do not rewrite global config on every slider movement. Stage changes in memory and commit on explicit save.
-- Back up the previous config before migration; preserve unknown keys.
+- Keep the shipped `retroarch.cfg` as the global defaults source unless source audit proves another path is authoritative.
+- Preserve unknown config keys and take a backup before writing.
+- Do not rewrite the config on every slider tick. Stage changes, preview them, then Save or Cancel.
+- Per-game overrides must be keyed by a stable normalized ROM identity (CRC32 plus system/core when possible), with safe fallback to filename.
+- Unknown/corrupt values fall back to current known-good defaults; never prevent ROM launch.
+- No unverified keys should be added to `retroarch.cfg` merely because a setting appears in the proposed UI.
 
-## Xbox 360 constraints
+## What the selected archive actually contains
 
-- Keep the current XEX ABI and core loading path unchanged.
-- Do not assume desktop OpenGL/Vulkan shader support. The current package contains legacy CG/CGP assets; only expose presets confirmed to load on the Xbox 360 renderer.
-- Expensive CRT Royale/multi-pass presets must not be defaults. Prefer low-cost presets and keep a no-shader fallback.
-- Keep 720p/1080p output settings separate from the emulated game's aspect ratio. A 1080p display mode does not guarantee every shader can render at 1080p.
-- Test on physical RGH/JTAG hardware. Xenia smoke tests do not certify input timing, shader speed, or menu focus.
+The selected release RAR was extracted and audited. It contains:
+- `default.xex` and `retroarch.cfg`;
+- XUI scenes for main menu, settings, ROM file browser, quick menu, controls and shader browser;
+- bundled CG/CGP shader assets;
+- an existing `roms` folder with three sample ROMs.
 
-## Porting reference
+The current XUI main scene already contains separate buttons for ROM Browser, Quick Menu, Controls and Settings. The requested improvement is therefore a home-screen reorganisation: make the complete ROM library visible directly on the start screen and place a clear Settings section alongside it, rather than making ROM browsing and settings separate deep-navigation destinations.
 
-The SMAS project provides useful controller-first patterns: a menu model with Action/Submenu/Toggle/Choice/Slider/Label/Separator rows; SELECT/Back as menu action; D-pad navigation; A confirm; B back; validated settings and INI persistence; remembered launcher selection and a useful empty-library state.
+The archive does not include the native RetroArch/Xbox 360 C/C++ source or its build project. Its XUI files are compiled XUIB assets, not the original menu source. The config and assets can be audited and staged safely, but a true new main-screen implementation or in-game SELECT overlay requires the matching native source/build project (or the exact source fork/revision used to produce this XEX). Do not claim that this spec or a config edit produces a rebuilt executable.
 
-Do not copy SMAS game logic, rendering code, or SNES-specific options into Genesis Plus GX. Adapt only generic menu interaction and configuration ideas to existing RetroArch/XUI interfaces.
+## SMAS reference
+
+Reuse general controller-first ideas from `l3xtownbeats/SMAS-Xbox-360`:
+- visible launcher library rather than a deep file-picker workflow;
+- a remembered selected game and controller-operated menus;
+- reusable menu row types (action, submenu, toggle, choice, slider, label, separator);
+- validated configuration values and explicit persistence;
+- consistent A/confirm, B/back and shoulder-button navigation.
+
+Do not copy SMAS-specific SNES game logic, ROM formats, rendering code, achievements or gameplay options.
 
 ## Implementation gates
 
-1. Confirm actual Xbox 360 input button numbering and whether SELECT is already consumed by the active game/core.
-2. Confirm the XUI file-browser supports recursive scanning and the ROM extensions used by this Genesis Plus GX build.
-3. Confirm the runtime reads `default_rom_startup_dir` from this exact config path.
-4. Implement and validate the menu hotkey in the existing Xbox 360 input layer before claiming in-game overlay support.
-5. Test ROM enumeration, hotkey open/close, shader switching, viewport adjustment, config save/reload and game resume on physical console.
+1. Identify the exact ROM extensions accepted by the bundled Genesis Plus GX core and confirm recursive enumeration behavior.
+2. Reorganise the current XUI home scene into the visible Games + Settings layout; keep the known-good XEX unchanged until the correct build chain is available.
+3. Audit each displayed setting against the existing runtime's actual config keys and backend support.
+4. Confirm the controller's physical Back/Select mapping and implement hotkey consumption in the host input layer.
+5. Build the native XEX from the matching source tree, if supplied/recovered.
+6. Test ROM list population, navigation, settings save/reload, per-game isolation, hotkey open/close, shader application, viewport adjustment and game resume on physical RGH/JTAG hardware.
