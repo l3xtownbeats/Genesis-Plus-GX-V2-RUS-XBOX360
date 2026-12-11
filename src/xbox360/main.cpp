@@ -683,18 +683,18 @@ static void draw_game_library()
 
         ImGui::Spacing();
         ImGui::TextWrapped("%s", entry->name);
-        if (entry->year[0] != '\\0')
+        if (entry->year[0] != '\0')
             ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f),
                                "ГОД  %s", entry->year);
-        if (entry->description[0] != '\\0') {
+        if (entry->description[0] != '\0') {
             ImGui::Spacing();
             ImGui::TextWrapped("%s", entry->description);
         }
-        if (entry->developer[0] != '\\0')
+        if (entry->developer[0] != '\0')
             ImGui::TextDisabled("РАЗРАБОТЧИК  %s", entry->developer);
-        if (entry->publisher[0] != '\\0')
+        if (entry->publisher[0] != '\0')
             ImGui::TextDisabled("ИЗДАТЕЛЬ  %s", entry->publisher);
-        if (entry->genre[0] != '\\0')
+        if (entry->genre[0] != '\0')
             ImGui::TextDisabled("ЖАНР  %s", entry->genre);
         ImGui::Spacing();
         ImGui::TextDisabled("%s", entry->path);
