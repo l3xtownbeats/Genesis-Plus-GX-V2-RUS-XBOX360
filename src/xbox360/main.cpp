@@ -34,6 +34,7 @@ __asm__(
 #include "audio_output.hpp"
 #include "video_output.hpp"
 #include "xsdk_persistence.h"
+#include "launcher_state_store.h"
 
 extern "C" {
 #include "libretro_host.h"
@@ -52,6 +53,8 @@ constexpr const char *kRomRoot = "game:/Roms";
 constexpr const char *kSystemRoot = "game:/system";
 constexpr const char *kSaveRoot = "game:/saves";
 constexpr const char *kSettingsPath = "game:/settings.cfg";
+constexpr const char *kLauncherStatePath = "game:/launcher_state.dat";
+constexpr const char *kLauncherStateTempPath = "game:/launcher_state.tmp";
 
 static gx_libretro_host g_host;
 static gx_settings_menu g_settings_menu;
@@ -71,6 +74,9 @@ static GxVideoOutput g_video;
 static GxAudioOutput g_audio;
 static gx_xsdk_persistence g_persistence;
 static gx_xsdk_persistence_workspace g_persistence_workspace;
+static char g_launcher_state_buffer[GX_LAUNCHER_STATE_BUFFER_BYTES];
+static bool g_state_favorites_temp[kMaxRoms];
+static uint64_t g_state_played_temp[kMaxRoms];
 static bool g_persistence_ready = false;
 static bool g_settings_saved_notice = false;
 static bool g_library_ready = false;
@@ -250,6 +256,58 @@ static bool setup_core()
     return gx_libretro_host_init(&g_host, &core, &io) == GX_LIBRETRO_HOST_OK;
 }
 
+static void load_launcher_state()
+{
+    gx_config_file_ops *ops = &g_persistence.file_ops;
+    size_t bytes_read = 0U;
+    const int exists = ops->exists(ops->context, kLauncherStatePath);
+
+    if (exists != 1)
+        return;
+
+    if (ops->read_all(ops->context, kLauncherStatePath,
+                      g_launcher_state_buffer,
+                      sizeof(g_launcher_state_buffer), &bytes_read) != 0 ||
+        !gx_launcher_state_decode(g_launcher_state_buffer, bytes_read,
+                                  g_rom_entries, g_state_favorites_temp,
+                                  g_state_played_temp, g_scan_result.count)) {
+        std::printf("[Genesis] Launcher state invalid; defaults retained\\n");
+        return;
+    }
+
+    std::memcpy(g_favorites, g_state_favorites_temp,
+                sizeof(bool) * g_scan_result.count);
+    std::memcpy(g_last_played, g_state_played_temp,
+                sizeof(uint64_t) * g_scan_result.count);
+}
+
+static bool save_launcher_state()
+{
+    gx_config_file_ops *ops = &g_persistence.file_ops;
+    size_t bytes_written = 0U;
+
+    if (!g_persistence_ready || !g_library_ready)
+        return false;
+    if (!gx_launcher_state_encode(g_rom_entries, g_favorites, g_last_played,
+                                  g_scan_result.count, g_launcher_state_buffer,
+                                  sizeof(g_launcher_state_buffer),
+                                  &bytes_written))
+        return false;
+
+    if (ops->write_all(ops->context, kLauncherStateTempPath,
+                       g_launcher_state_buffer, bytes_written) != 0) {
+        std::printf("[Genesis] Launcher state temporary write failed\\n");
+        return false;
+    }
+    if (ops->rename_file(ops->context, kLauncherStateTempPath,
+                         kLauncherStatePath) != 0) {
+        (void)ops->remove_file(ops->context, kLauncherStateTempPath);
+        std::printf("[Genesis] Launcher state replace failed\\n");
+        return false;
+    }
+    return true;
+}
+
 static void scan_rom_library()
 {
     std::memset(g_rom_entries, 0, sizeof(g_rom_entries));
@@ -264,6 +322,9 @@ static void scan_rom_library()
         kMaxRoms,
         3U,
         &g_scan_result);
+
+    if (g_persistence_ready)
+        load_launcher_state();
 
     const gx_launcher_model_status status = gx_launcher_model_init(
         &g_library, g_rom_entries, g_favorites, g_last_played,
@@ -333,6 +394,7 @@ static bool start_selected_rom()
         return false;
 
     (void)gx_launcher_model_mark_played(&g_library);
+    (void)save_launcher_state();
     return true;
 }
 
@@ -450,7 +512,10 @@ static void process_launcher_input()
     } else {
         if ((pressed & INPUT_GAMEPAD_X) != 0U &&
             gx_launcher_model_current(&g_library) != nullptr)
+        {
             (void)gx_launcher_model_toggle_favorite(&g_library);
+            (void)save_launcher_state();
+        }
         if ((pressed & INPUT_GAMEPAD_Y) != 0U) {
             const unsigned next =
                 (static_cast<unsigned>(g_library.sort) + 1U) % 4U;
@@ -650,7 +715,10 @@ static void draw_game_library()
                     ? "УБРАТЬ ИЗ ИЗБРАННОГО  [X]"
                     : "ДОБАВИТЬ В ИЗБРАННОЕ  [X]",
                 ImVec2(-1.0f, 46.0f)))
-            (void)gx_launcher_model_toggle_favorite(&g_library);
+            {
+                (void)gx_launcher_model_toggle_favorite(&g_library);
+                (void)save_launcher_state();
+            }
     } else {
         ImGui::TextDisabled("Выберите игру в центральном списке.");
     }
@@ -840,6 +908,7 @@ static void draw_game()
 static void shutdown_runtime()
 {
     (void)save_settings(false);
+    (void)save_launcher_state();
     if (g_core_ready) {
         gx_libretro_host_deinit(&g_host);
         g_core_ready = false;
