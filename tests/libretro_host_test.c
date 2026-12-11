@@ -397,8 +397,9 @@ static void test_host_callbacks_gameplay_and_options(void)
     assert(strcmp(variable.value, "pal") == 0);
     assert(g_environment(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &variable_update));
     assert(variable_update);
-    assert(gx_libretro_host_export_option_overrides(
-        &host, overrides, 8U, &truncated) == 1U);
+    override_count = gx_libretro_host_export_option_overrides(
+        &host, overrides, 8U, &truncated);
+    assert(override_count == 1U);
     assert(!truncated);
     assert(strcmp(overrides[0].key, "genesis_plus_gx_region_detect") == 0);
     assert(strcmp(overrides[0].value, "pal") == 0);
