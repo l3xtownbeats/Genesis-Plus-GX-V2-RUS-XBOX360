@@ -56,6 +56,7 @@ gx_libretro_host_status gx_libretro_host_init(
     host->io = *io;
     host->pixel_format = RETRO_PIXEL_FORMAT_0RGB1555;
     gx_xsdk_input_init(&host->input);
+    gx_video_settings_init(&host->video_settings);
     gx_active_host = host;
 
     host->core.set_environment(gx_libretro_host_environment);
@@ -208,6 +209,30 @@ const gx_libretro_core_options_adapter *gx_libretro_host_get_options(
 const gx_xsdk_input *gx_libretro_host_get_input(const gx_libretro_host *host)
 {
     return host != NULL ? &host->input : NULL;
+}
+
+const gx_video_settings *gx_libretro_host_get_video_settings(
+    const gx_libretro_host *host)
+{
+    return host != NULL && host->initialized ? &host->video_settings : NULL;
+}
+
+bool gx_libretro_host_set_video_aspect(gx_libretro_host *host,
+                                       gx_video_aspect_mode aspect)
+{
+    if (host == NULL || !host->initialized)
+        return false;
+
+    return gx_video_settings_set_aspect(&host->video_settings, aspect);
+}
+
+bool gx_libretro_host_set_video_smoothing(gx_libretro_host *host,
+                                          bool enabled)
+{
+    if (host == NULL || !host->initialized)
+        return false;
+
+    return gx_video_settings_set_smoothing(&host->video_settings, enabled);
 }
 
 static bool gx_libretro_host_environment(unsigned command, void *data)
