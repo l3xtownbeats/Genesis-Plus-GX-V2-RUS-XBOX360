@@ -595,6 +595,7 @@ Xenia smoke test и статический анализ — предварите
 - XSDK POSIX/FATX storage adapter `src/platform/xsdk_storage.h/.c`: `stat/fopen/fread/fwrite/fflush/fsync/fileno/fclose/rename/unlink` подключены к `gx_config_file_ops`; тестовый сценарий выполняет config save/load через этот же адаптер. Поток записи закрывает файл до rename. Host test подтверждает callback contract на POSIX, но не заменяет тест на FATX-консоли.
 - Deferred persistence controller `src/platform/xsdk_persistence.h/.c`: единый init/load/mark-dirty/explicit-save API, соединяющий host, settings codec, CRC/backup store и XSDK storage. Изменение настройки только ставит dirty flag; дисковый I/O запускается отдельной операцией Save/выхода из настроек, не из input poll.
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
+- Persistence controller `src/platform/xsdk_persistence.h/.c`: dirty callback без I/O; explicit save/load через общий codec/store/storage; восстановление предыдущей версии из backup.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
 - Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
 - Иерархическая модель меню Settings по паттерну SMAS-Xbox-360: Settings → Display / Graphics / Colour / Audio / Controls / Game & Saves / System.
@@ -606,10 +607,10 @@ Xenia smoke test и статический анализ — предварите
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #205 завершился **success**:
+Последний подтверждённый host CI run #210 завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **17/17 тестов**, включая XSDK storage adapter, deferred settings persistence, config-store backup/rollback, Settings menu model, frontend settings codec round-trip, video settings, deadzone P1/P2, host bridge и static core API bindings.
+- CTest прошёл полностью: **17/17 тестов**, включая XSDK storage adapter, deferred settings persistence, config-store backup/rollback, Settings menu model, маршрутизацию Core Video Options в Graphics, frontend settings codec round-trip, video settings, deadzone P1/P2, host bridge и static core API bindings.
 - ROM scanner отдельно проверяет `errno` после `readdir` и ошибку `closedir`; ошибки сканирования возвращают partial result, а не успешный полный каталог.
 - Persistence test доказывает: dirty callback не выполняет I/O, explicit save создаёт файл и backup, а повреждённый основной файл восстанавливается из `.bak` на host POSIX.
 
@@ -635,7 +636,7 @@ Xenia smoke test и статический анализ — предварите
 - Display → 4:3 / 16:9;
 - Graphics → сглаживание Point/Nearest или Linear/Bilinear;
 - Controls → Stick Deadzone 0–50%, шаг 5%;
-- Audio / Controls / Game & Saves / Display → реальные Core Options V2 активного Genesis Plus GX, распределённые по category key;
+- Graphics → Core Options V2 категории `video`; Audio / Controls / Game & Saves → реальные параметры ядра соответствующих категорий;
 - System → восстановить видео-дефолты и сбросить core options.
 - Настройки сохраняются/восстанавливаются через `frontend_settings_codec` и существующий CRC/backup `config_store`: значения сериализуются в versioned pairs; неизвестные ключи и испорченные значения пропускаются, остальные применяются.
 
