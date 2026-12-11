@@ -4,7 +4,7 @@
 
 Главный профиль — **Pixel Perfect / Renderer Native**: прямой вывод кадра через Xenos renderer без стороннего shader chain, с `Point/Nearest` для пиксельной чёткости и сохранением выбранной геометрии 4:3 или 16:9.
 
-Это не «шейдер `stock.cg`»: в этой ветке нет самого файла `media/shaders/stock.cg`, нет каталога `.cg/.cgp` и нет runtime shader-loader. Поэтому профиль честно помечен как renderer-native: 0 внешних shader passes, 0 LUT, 0 FBO и без временных/history textures. Отсутствие лишнего прохода — преимущество по задержке, памяти и стабильности.
+Это не «шейдер `stock.cg`»: в проекте пока нет подключённого runtime shader-chain и отслеживаемых shader assets. При этом сам xSDK уже предоставляет низкоуровневый Xenos API: `xsdk_shader_load`, `xsdk_gpu_set_shaders`, `xsdk_gpu_set_texture`, `xsdk_gpu_set_target`, `xsdk_gpu_resolve_texture`, а также компилятор SPIR-V → Xenos container `xsdk_xsc_compile`. Следовательно, аппаратный путь существует; отсутствующая часть — проверенные контейнеры эффектов и интеграция двух проходов в `GxVideoOutput`. В закреплённом upstream Genesis Plus GX дереве shader assets не обнаружены. Поэтому текущий профиль честно остаётся renderer-native: 0 внешних shader passes, 0 LUT, 0 промежуточных render targets.
 
 `Linear/Bilinear` остаётся отдельной опцией рендерера, когда пользователь предпочитает более мягкое масштабирование. По умолчанию — Point/Nearest.
 
