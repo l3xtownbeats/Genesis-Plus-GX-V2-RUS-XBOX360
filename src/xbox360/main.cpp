@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <cstring>
+#include <cstdint>
 
 #ifndef GX_UI_FONT_PATH
 #error "GX_UI_FONT_PATH must point to the embedded DejaVu Sans font"
@@ -129,8 +130,9 @@ static void setup_style()
         0x2605, 0x2606, /* Favourite stars. */
         0
     };
-    const int font_bytes =
-        static_cast<int>(gx_ui_font_end - gx_ui_font_start);
+    const int font_bytes = static_cast<int>(
+        reinterpret_cast<std::uintptr_t>(gx_ui_font_end) -
+        reinterpret_cast<std::uintptr_t>(gx_ui_font_start));
     if (font_bytes > 0 &&
         io.Fonts->AddFontFromMemoryTTF(
             const_cast<unsigned char *>(gx_ui_font_start),
