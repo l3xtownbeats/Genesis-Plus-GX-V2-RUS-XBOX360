@@ -66,3 +66,23 @@ API не выделяет память, не держит глобальное �
 
 `tests/xsdk_storage_test.c` проверяет read/write/exists/rename/remove и полный config save/load через адаптер на host POSIX. Это проверяет код и контракт, но не является доказательством работы на физическом FATX-накопителе Xbox 360. Автоматический вызов save/load из production UI и испытание FATX после отключения питания ещё не завершены. Не называть это аппаратно проверенным persistent storage в XEX.
 
+ 
+## Отложенный контроллер сохранения настроек
+
+Добавлено:
+- src/platform/xsdk_persistence.h/.c
+- tests/xsdk_persistence_test.c
+
+Контроллер объединяет:
+1. gx_libretro_host — live video/input/core settings.
+2. frontend_settings_codec — сбор и применение versioned config pairs.
+3. config_store — CRC32, temp-file verify, backup и rollback.
+4. xsdk_storage — POSIX/FATX callbacks pinned xSDK.
+
+Поток UI: обработчик изменённого значения вызывает gx_xsdk_persistence_mark_dirty(). Это только устанавливает флаг и не делает файлового I/O. Затем на отдельной точке Save или при выходе из страницы приложение вызывает gx_xsdk_persistence_save(). На старте, после инициализации host и регистрации Core Options V2, вызывается gx_xsdk_persistence_load(). Восстановление из backup возвращает GX_CONFIG_RECOVERED_BACKUP.
+
+Workspace содержит большие буферы и должен жить в static/heap storage — не размещать его на стеке Xbox title. Буфер сохранения выбран с запасом на worst-case %HH expansion до лимита 128 пар.
+
+Host CI #205 собрал все targets с -Werror; CTest 17/17 прошёл. Тест persistence controller подтвердил dirty-only callback, explicit save, создание .bak и восстановление прежних значений при повреждённом основном файле.
+
+**Не завершено:** вызов load при старте production XEX, подключение mark_dirty и explicit save к реальным callbacks меню, а также испытание файловых операций на физическом FATX накопителе. Host POSIX-тест не является аппаратным FATX-тестом.
