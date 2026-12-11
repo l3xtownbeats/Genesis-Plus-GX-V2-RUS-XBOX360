@@ -5,16 +5,20 @@ on:
     paths:
       - 'src/input/quick_menu_hotkey.*'
       - 'src/launcher/rom_extension_filter.*'
+      - 'src/launcher/rom_catalog.*'
       - 'tests/quick_menu_hotkey_test.c'
       - 'tests/rom_extension_filter_test.c'
+      - 'tests/rom_catalog_test.c'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   pull_request:
     paths:
       - 'src/input/quick_menu_hotkey.*'
       - 'src/launcher/rom_extension_filter.*'
+      - 'src/launcher/rom_catalog.*'
       - 'tests/quick_menu_hotkey_test.c'
       - 'tests/rom_extension_filter_test.c'
+      - 'tests/rom_catalog_test.c'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   workflow_dispatch:
