@@ -12,6 +12,8 @@ on:
       - 'src/settings/core_settings_model.*'
       - 'src/settings/config_store.*'
       - 'src/graphics/video_settings.*'
+      - 'src/menu/**'
+      - 'tests/settings_menu_test.c'
       - 'tests/video_settings_test.c'
       - 'src/graphics/shader_quality_policy.*'
       - 'tests/shader_quality_policy_test.c'
