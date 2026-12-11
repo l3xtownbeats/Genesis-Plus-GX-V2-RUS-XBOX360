@@ -410,7 +410,10 @@ static void draw_game_library()
     if (g_scan_status == GX_ROM_SCAN_ROOT_ERROR) {
         ImGui::TextWrapped("Каталог Roms не найден: %s", kRomRoot);
     } else if (g_library.view_count == 0U) {
-        ImGui::TextDisabled("В выбранной категории пока нет игр.");
+        if (g_rom_search[0] != '\0')
+            ImGui::TextDisabled("По запросу ничего не найдено.");
+        else
+            ImGui::TextDisabled("В выбранной категории пока нет игр.");
     } else {
         /* Clip the ROM list: only visible rows are submitted to ImGui each frame. */
         ImGuiListClipper clipper;
