@@ -121,6 +121,7 @@ static void fake_set_environment(retro_environment_t callback)
     const char *directory = NULL;
     unsigned language = RETRO_LANGUAGE_ENGLISH;
     bool input_bitmasks = false;
+    bool can_dupe = true;
     struct retro_log_callback log_callback;
 
     g_environment = callback;
@@ -129,6 +130,13 @@ static void fake_set_environment(retro_environment_t callback)
     assert(version >= 2U);
     assert(g_environment(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &g_test_options));
     assert(g_environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format));
+    assert(g_environment(RETRO_ENVIRONMENT_GET_CAN_DUPE, &can_dupe));
+    assert(!can_dupe);
+    {
+        enum retro_pixel_format unsupported_format = RETRO_PIXEL_FORMAT_XRGB8888;
+        assert(!g_environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
+                              &unsupported_format));
+    }
     assert(g_environment(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &directory));
     g_system_directory = directory;
     assert(g_environment(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &directory));
@@ -269,11 +277,12 @@ static void test_video_sink(void *context, const void *data,
 }
 
 static size_t test_audio_sink(void *context, const int16_t *samples,
-                              size_t frames)
+                              size_t frames, double sample_rate)
 {
     (void)context;
     assert(samples != NULL);
     assert(frames > 0U);
+    assert(sample_rate > 0.0);
     ++g_audio_calls;
     return frames;
 }
@@ -425,6 +434,9 @@ static void test_host_callbacks_gameplay_and_options(void)
     assert(strcmp(overrides[0].key, "genesis_plus_gx_region_detect") == 0);
     assert(strcmp(overrides[0].value, "pal") == 0);
 
+    assert(gx_libretro_host_load_game(&host, "game:\\Roms\\unsupported.zip") ==
+           GX_LIBRETRO_HOST_UNSUPPORTED_CONTENT);
+    assert(g_load_calls == 0U);
     assert(gx_libretro_host_load_game(&host, "game:\\Roms\\Sonic.bin") ==
            GX_LIBRETRO_HOST_OK);
     assert(g_load_calls == 1U);
@@ -456,8 +468,11 @@ static void test_host_callbacks_gameplay_and_options(void)
             256U, 224U, 640U, 480U, 4.0F / 3.0F
         };
         assert(g_environment(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry));
-        assert(g_av_change_calls == 1U);
+        assert(g_av_change_calls == 2U);
         assert(host.av_info.geometry.base_width == 256U);
+        /* The AV sink is notified only after the current core call returns. */
+        assert(gx_libretro_host_run_frame(&host, &event) == GX_LIBRETRO_HOST_OK);
+        assert(g_av_change_calls == 3U);
     }
 
     assert(gx_libretro_host_reset(&host) == GX_LIBRETRO_HOST_OK);
