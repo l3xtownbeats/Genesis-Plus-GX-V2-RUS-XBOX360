@@ -190,7 +190,7 @@ static void test_store_backup_recovery_and_rollback(void)
     assert(gx_config_store_load(&ops, main_path, read_buffer, sizeof(read_buffer),
         decoded, 8U, &decoded_count) == GX_CONFIG_OK);
     assert(decoded_count == 2U);
-    assert(strcmp(decoded[0].value, "pal") == 0);
+    assert(strcmp(decoded[0].value, "auto") == 0);
 
     assert(gx_config_store_save(&ops, main_path, version_two, 2U,
         encode_buffer, sizeof(encode_buffer), verify_buffer, sizeof(verify_buffer)) ==
@@ -230,7 +230,7 @@ static void test_store_backup_recovery_and_rollback(void)
     assert(gx_config_store_load(&ops, main_path, read_buffer, sizeof(read_buffer),
         decoded, 8U, &decoded_count) == GX_CONFIG_RECOVERED_BACKUP);
     assert(decoded_count == 2U);
-    assert(strcmp(decoded[0].value, "auto") == 0);
+    assert(strcmp(decoded[0].value, "pal") == 0);
 
     assert(unlink(main_path) == 0);
     assert(unlink(backup_path) == 0);
