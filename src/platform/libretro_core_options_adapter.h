@@ -13,15 +13,17 @@ extern "C" {
 #endif
 
 enum {
-    GX_LIBRETRO_MAX_SETTINGS = 128,
-    GX_LIBRETRO_MAX_CATEGORIES = 32
+    /* Pinned Genesis Plus GX has 60 definitions and at most 41 values. */
+    GX_LIBRETRO_MAX_SETTINGS = 64,
+    GX_LIBRETRO_MAX_CATEGORIES = 32,
+    GX_LIBRETRO_MAX_OPTION_VALUES = 48
 };
 
 typedef struct gx_libretro_core_options_adapter {
     gx_core_setting_source sources[GX_LIBRETRO_MAX_SETTINGS];
     gx_core_setting_state states[GX_LIBRETRO_MAX_SETTINGS];
-    const char *value_text[GX_LIBRETRO_MAX_SETTINGS][RETRO_NUM_CORE_OPTION_VALUES_MAX];
-    const char *value_labels[GX_LIBRETRO_MAX_SETTINGS][RETRO_NUM_CORE_OPTION_VALUES_MAX];
+    const char *value_text[GX_LIBRETRO_MAX_SETTINGS][GX_LIBRETRO_MAX_OPTION_VALUES];
+    const char *value_labels[GX_LIBRETRO_MAX_SETTINGS][GX_LIBRETRO_MAX_OPTION_VALUES];
     const struct retro_core_option_v2_category *categories;
     const struct retro_core_option_v2_category *default_categories;
     gx_core_settings_model model;
