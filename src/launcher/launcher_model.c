@@ -429,8 +429,3 @@ size_t gx_launcher_model_current_index(const gx_launcher_model *model)
     return model->view_indices[model->selected_view];
 }
 
-#ifdef __cplusplus
-}
-#endif
-
-#endif /* GX_LAUNCHER_MODEL_H */
