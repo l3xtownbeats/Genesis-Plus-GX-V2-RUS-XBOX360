@@ -238,6 +238,32 @@ if(GX_BUILD_HOST_TESTS)
         add_test(NAME frontend_settings_codec
                  COMMAND frontend_settings_codec_test)
 
+        # Deferred settings persistence: dirty marks do no I/O; save/load are explicit.
+        add_library(gx_xsdk_persistence STATIC
+            src/platform/xsdk_persistence.c)
+        target_include_directories(gx_xsdk_persistence PUBLIC
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+        target_link_libraries(gx_xsdk_persistence PUBLIC
+            gx_libretro_host gx_frontend_settings_codec gx_xsdk_storage)
+        set_target_properties(gx_xsdk_persistence PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(xsdk_persistence_test
+            tests/xsdk_persistence_test.c)
+        target_link_libraries(xsdk_persistence_test PRIVATE
+            gx_xsdk_persistence)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_xsdk_persistence PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(xsdk_persistence_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME xsdk_settings_persistence
+                 COMMAND xsdk_persistence_test)
+
         # Bind the statically linked Genesis Plus GX libretro entry points into
         # the host API table; this is the production bridge used by the XEX.
         add_library(gx_libretro_static_core_bindings STATIC
