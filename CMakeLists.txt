@@ -49,6 +49,14 @@ if(GX_BUILD_HOST_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
     set_target_properties(gx_config_store PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
+    # XSDK POSIX/FATX storage callbacks; host tests exercise the same file-op contract.
+    add_library(gx_xsdk_storage STATIC src/platform/xsdk_storage.c)
+    target_include_directories(gx_xsdk_storage PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/platform"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/settings")
+    set_target_properties(gx_xsdk_storage PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
     # Host-only shim mirrors the XSDK input ABI. Production builds use real XSDK headers.
     add_library(gx_xsdk_input_adapter STATIC src/platform/xsdk_input.c)
     target_include_directories(gx_xsdk_input_adapter
@@ -87,6 +95,10 @@ if(GX_BUILD_HOST_TESTS)
     add_executable(config_store_test tests/config_store_test.c)
     target_link_libraries(config_store_test PRIVATE gx_config_store)
 
+    add_executable(xsdk_storage_test tests/xsdk_storage_test.c)
+    target_link_libraries(xsdk_storage_test PRIVATE
+        gx_xsdk_storage gx_config_store)
+
     add_executable(xsdk_input_adapter_test tests/xsdk_input_adapter_test.c)
     target_include_directories(xsdk_input_adapter_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/fakes/xsdk")
@@ -94,13 +106,13 @@ if(GX_BUILD_HOST_TESTS)
 
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping
-                       gx_core_settings gx_config_store gx_xsdk_input_adapter
-                       gx_shader_quality_policy gx_video_settings)
+                       gx_core_settings gx_config_store gx_xsdk_storage
+                       gx_xsdk_input_adapter gx_shader_quality_policy gx_video_settings)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
                        launcher_model_test controller_mapping_test core_settings_model_test
-                       config_store_test xsdk_input_adapter_test
+                       config_store_test xsdk_storage_test xsdk_input_adapter_test
                        shader_quality_policy_test video_settings_test)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
@@ -115,6 +127,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME shader_quality_policy COMMAND shader_quality_policy_test)
     add_test(NAME video_settings COMMAND video_settings_test)
     add_test(NAME config_store COMMAND config_store_test)
+    add_test(NAME xsdk_storage COMMAND xsdk_storage_test)
     add_test(NAME xsdk_dual_controller_input_adapter COMMAND xsdk_input_adapter_test)
 
     if(GX_GENESIS_SOURCE_DIR)
