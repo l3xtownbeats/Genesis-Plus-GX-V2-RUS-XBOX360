@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/input/quick_menu_hotkey.*'
       - 'src/input/controller_mapping.*'
+      - 'src/platform/xsdk_input.*'
       - 'src/launcher/rom_extension_filter.*'
       - 'src/launcher/rom_catalog.*'
       - 'src/launcher/launcher_model.*'
