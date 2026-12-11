@@ -49,8 +49,8 @@ static void bind_fake_core_options(gx_libretro_host *host)
     adapter->sources[1].value_count = 2U;
     adapter->sources[1].default_value = "stereo";
 
-    adapter->sources[2].key = "fake_system_region";
-    adapter->sources[2].label = "Core Region";
+    adapter->sources[2].key = "genesis_plus_gx_region_detect";
+    adapter->sources[2].label = "System Region";
     adapter->sources[2].description = "System region selected by the fake core.";
     adapter->sources[2].category = "system";
     adapter->sources[2].values = system_values;
@@ -229,7 +229,9 @@ static void test_core_options_are_inserted_into_matching_categories(void)
     assert(gx_settings_menu_item_count(&menu) == 2U);
     assert(gx_settings_menu_get_item(&menu, 1U, &item));
     assert(item.from_core);
-    assert(strcmp(item.id, "fake_system_region") == 0);
+    assert(strcmp(item.id, "genesis_plus_gx_region_detect") == 0);
+    assert(strcmp(item.label, "Регион системы") == 0);
+    assert(strcmp(item.value_text, "Авто") == 0);
 }
 
 static void test_controls_deadzone_slider_updates_live_input(void)
