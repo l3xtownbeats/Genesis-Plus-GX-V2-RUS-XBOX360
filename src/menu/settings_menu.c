@@ -17,20 +17,20 @@ typedef struct gx_static_menu_item {
 } gx_static_menu_item;
 
 static const gx_static_menu_item gx_root_items[] = {
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.display", "Display",
-      "Screen format, 4:3 / 16:9 and viewport.", GX_SETTINGS_PAGE_DISPLAY },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.graphics", "Graphics",
-      "Texture filtering, image sharpness and core video options.", GX_SETTINGS_PAGE_GRAPHICS },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.colour", "Colour",
-      "Colour controls supplied by the active core and renderer.", GX_SETTINGS_PAGE_COLOUR },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.audio", "Audio",
-      "Audio output and channel options supplied by the core.", GX_SETTINGS_PAGE_AUDIO },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.controls", "Controls",
-      "Player 1 / Player 2 input and supported core input options.", GX_SETTINGS_PAGE_CONTROLS },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.game_saves", "Game & Saves",
-      "Console region, emulated hardware and compatibility options.", GX_SETTINGS_PAGE_GAME_SAVES },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.system", "System",
-      "Restore defaults and system-level options.", GX_SETTINGS_PAGE_SYSTEM }
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.display", "Экран",
+      "Формат изображения 4:3 / 16:9 и область вывода.", GX_SETTINGS_PAGE_DISPLAY },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.graphics", "Графика",
+      "Фильтрация текстур, чёткость изображения и параметры видео ядра.", GX_SETTINGS_PAGE_GRAPHICS },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.colour", "Цвет",
+      "Настройки цвета, доступные в активном ядре и видеодрайвере.", GX_SETTINGS_PAGE_COLOUR },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.audio", "Звук",
+      "Вывод звука и параметры каналов, предоставляемые ядром.", GX_SETTINGS_PAGE_AUDIO },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.controls", "Управление",
+      "Ввод игроков 1 и 2 и поддерживаемые параметры управления ядра.", GX_SETTINGS_PAGE_CONTROLS },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.game_saves", "Игра и сохранения",
+      "Регион системы, эмулируемое оборудование и параметры совместимости.", GX_SETTINGS_PAGE_GAME_SAVES },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.system", "Система",
+      "Восстановление стандартных параметров и системные действия.", GX_SETTINGS_PAGE_SYSTEM }
 };
 
 static const gx_static_menu_item gx_display_items[] = {
