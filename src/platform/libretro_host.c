@@ -235,6 +235,22 @@ bool gx_libretro_host_set_video_smoothing(gx_libretro_host *host,
     return gx_video_settings_set_smoothing(&host->video_settings, enabled);
 }
 
+unsigned gx_libretro_host_get_stick_deadzone(const gx_libretro_host *host)
+{
+    return host != NULL && host->initialized
+        ? gx_xsdk_input_get_deadzone(&host->input)
+        : 0U;
+}
+
+bool gx_libretro_host_set_stick_deadzone(gx_libretro_host *host,
+                                         unsigned percent)
+{
+    if (host == NULL || !host->initialized)
+        return false;
+
+    return gx_xsdk_input_set_deadzone(&host->input, percent);
+}
+
 static bool gx_libretro_host_environment(unsigned command, void *data)
 {
     gx_libretro_host *host = gx_active_host;
