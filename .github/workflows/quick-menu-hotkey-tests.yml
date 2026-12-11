@@ -9,12 +9,8 @@ on:
       - 'src/launcher/rom_catalog.*'
       - 'src/launcher/launcher_model.*'
       - 'src/settings/core_settings_model.*'
-      - 'tests/quick_menu_hotkey_test.c'
-      - 'tests/controller_mapping_test.c'
-      - 'tests/rom_extension_filter_test.c'
-      - 'tests/rom_catalog_test.c'
-      - 'tests/launcher_model_test.c'
-      - 'tests/core_settings_model_test.c'
+      - 'src/platform/libretro_core_options_adapter.*'
+      - 'tests/**'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   pull_request:
@@ -25,12 +21,8 @@ on:
       - 'src/launcher/rom_catalog.*'
       - 'src/launcher/launcher_model.*'
       - 'src/settings/core_settings_model.*'
-      - 'tests/quick_menu_hotkey_test.c'
-      - 'tests/controller_mapping_test.c'
-      - 'tests/rom_extension_filter_test.c'
-      - 'tests/rom_catalog_test.c'
-      - 'tests/launcher_model_test.c'
-      - 'tests/core_settings_model_test.c'
+      - 'src/platform/libretro_core_options_adapter.*'
+      - 'tests/**'
       - 'CMakeLists.txt'
       - '.github/workflows/quick-menu-hotkey-tests.yml'
   workflow_dispatch:
@@ -40,8 +32,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure portable logic tests
-        run: cmake -S . -B build -DGX_BUILD_HOST_TESTS=ON
+      - name: Fetch pinned Genesis Plus GX API headers
+        run: |
+          mkdir -p build/deps
+          git clone --filter=blob:none https://github.com/ekeeke/Genesis-Plus-GX.git build/deps/Genesis-Plus-GX
+          git -C build/deps/Genesis-Plus-GX checkout 2499cd3e3d1d8b7d0130d8b2825adb4cc608b2c0
+      - name: Configure portable logic and real libretro adapter tests
+        run: >
+          cmake -S . -B build
+          -DGX_BUILD_HOST_TESTS=ON
+          -DGX_GENESIS_SOURCE_DIR="${{ github.workspace }}/build/deps/Genesis-Plus-GX"
       - name: Build with warnings as errors
         run: cmake --build build --parallel
       - name: Run unit tests
