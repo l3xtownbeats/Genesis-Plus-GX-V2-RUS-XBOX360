@@ -130,7 +130,7 @@ bool gx_launcher_state_decode(const char *buffer, size_t length,
             break;
         }
 
-        if (line_length < 24U || cursor[0] != 'R' || cursor[1] != ' ')
+        if (line_length < 23U || cursor[0] != 'R' || cursor[1] != ' ')
             return false;
         {
             uint64_t key;
