@@ -273,7 +273,7 @@ static void load_launcher_state()
         !gx_launcher_state_decode(g_launcher_state_buffer, bytes_read,
                                   g_rom_entries, g_state_favorites_temp,
                                   g_state_played_temp, g_scan_result.count)) {
-        std::printf("[Genesis] Launcher state invalid; defaults retained\\n");
+        std::printf("[Genesis] Launcher state invalid; defaults retained\n");
         return;
     }
 
@@ -298,13 +298,13 @@ static bool save_launcher_state()
 
     if (ops->write_all(ops->context, kLauncherStateTempPath,
                        g_launcher_state_buffer, bytes_written) != 0) {
-        std::printf("[Genesis] Launcher state temporary write failed\\n");
+        std::printf("[Genesis] Launcher state temporary write failed\n");
         return false;
     }
     if (ops->rename_file(ops->context, kLauncherStateTempPath,
                          kLauncherStatePath) != 0) {
         (void)ops->remove_file(ops->context, kLauncherStateTempPath);
-        std::printf("[Genesis] Launcher state replace failed\\n");
+        std::printf("[Genesis] Launcher state replace failed\n");
         return false;
     }
     return true;
