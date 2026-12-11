@@ -208,8 +208,8 @@ static void test_core_options_are_inserted_into_matching_categories(void)
     assert(item.from_core);
     assert(strcmp(item.id, "fake_audio_output") == 0);
     assert(item.choice_count == 2U);
-    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
-           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    /* The only selectable row is auto-selected after entering the page. */
+    assert(gx_settings_menu_selected_index(&menu) == 1U);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
            GX_SETTINGS_MENU_VALUE_CHANGED);
     assert(host.options.states[1].selected_value == 1U);
