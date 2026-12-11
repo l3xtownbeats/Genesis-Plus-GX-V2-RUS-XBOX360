@@ -179,6 +179,26 @@ if(GX_BUILD_HOST_TESTS)
 
         add_test(NAME libretro_host_bridge COMMAND libretro_host_test)
 
+        # Hierarchical Settings UI model inspired by the SMAS menu system.
+        add_library(gx_settings_menu STATIC src/menu/settings_menu.c)
+        target_include_directories(gx_settings_menu PUBLIC
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/menu")
+        target_link_libraries(gx_settings_menu PUBLIC gx_libretro_host)
+        set_target_properties(gx_settings_menu PROPERTIES
+            C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
+        add_executable(settings_menu_test tests/settings_menu_test.c)
+        target_link_libraries(settings_menu_test PRIVATE gx_settings_menu)
+
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(gx_settings_menu PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(settings_menu_test PRIVATE
+                -Wall -Wextra -Wpedantic -Werror)
+        endif()
+
+        add_test(NAME settings_menu_model COMMAND settings_menu_test)
+
         # Bind the statically linked Genesis Plus GX libretro entry points into
         # the host API table; this is the production bridge used by the XEX.
         add_library(gx_libretro_static_core_bindings STATIC
