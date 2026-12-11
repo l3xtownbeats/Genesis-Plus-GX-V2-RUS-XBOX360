@@ -144,7 +144,9 @@
 Настройки должны быть сгруппированы по страницам. Для каждого пункта показывать имя, текущее значение, короткое описание и состояние доступности. Недоступные runtime-параметры нельзя отображать как действующие.
 
 ### 3.1 ЭКРАН
-- Соотношение сторон: оригинальное 4:3, растяжение/16:9 и иные значения, если их действительно поддерживает backend.
+- Соотношение сторон: **4:3 (Original)** или **16:9 (Widescreen)**.
+- Видеорежим 4:3 сохраняет исходные пропорции Genesis; на широком экране изображение центрируется с боковыми полями.
+- Видеорежим 16:9 заполняет широкую область; стандартный 4:3 кадр при этом растягивается по горизонтали, если core не выдаёт реальный widescreen output.
 - Масштабирование и Resize Mode.
 - Положение и размер игрового viewport.
 - Ориентация и overscan, если эти параметры доступны в конкретной версии.
@@ -152,11 +154,10 @@
 Системное разрешение видеовыхода Xbox и соотношение сторон игрового кадра — разные вещи; не смешивать их в одну настройку.
 
 ### 3.2 ГРАФИКА
-- Фильтрация и сглаживание.
-- Список реально совместимых пресетов.
-- Категории: чёткие пиксели, CRT/TV, мягкая фильтрация, лёгкие эффекты.
-- Для проверенных пресетов — оценка нагрузки.
-- Применить / отменить / вернуть безопасный профиль.
+- **Сглаживание ВЫКЛ** — Point/Nearest, максимальная чёткость пикселей.
+- **Сглаживание ВКЛ** — Linear/Bilinear через штатный Xbox 360 D3D sampler; уменьшает заметность крупных пиксельных блоков при масштабировании, но слегка смягчает детали.
+- Фильтрация игрового кадра отделена от отрисовки UI-текста.
+- Список реально совместимых shader presets; в текущем allowlist разрешён только `pixel_perfect` / `stock.cg` после target validation.
 - Не выдавать неподдерживаемые многопроходные, LUT- или FBO-зависимые шейдеры за доступные.
 
 ### 3.3 ЦВЕТ
@@ -171,6 +172,7 @@ Gamma Correction и другие регуляторы только при под
 - ИГРОК 2 — Controller slot 1.
 
 Показывать состояние подключения, раскладку, доступные назначения и тест ввода. Не выводить недоступные функции.
+- Реализован общий ползунок **Stick Deadzone 0–50%**, шаг 5%; он применяется к аналоговым осям обоих контроллеров после единственного XInput poll каждого слота за кадр.
 
 ### 3.6 ИГРА И СОХРАНЕНИЯ
 Save State / Load State, выбор слота, SRAM, пути сохранений, Rewind/Fast Forward — только если они реализованы и проверены в текущем core/frontend.
@@ -592,16 +594,46 @@ Xenia smoke test и статический анализ — предварите
 - Libretro Core Options V2 adapter, включая импорт/экспорт пользовательских переопределений.
 - Libretro host bridge: установка callbacks, системные каталоги, получение AV/system info, загрузка/выгрузка ROM через core API, запуск кадров, audio/video/input callbacks, runtime options и reset/deinit.
 - Static core API binder: привязка реальных `retro_*` экспортов Genesis Plus GX к host function table с проверкой `RETRO_API_VERSION`; без dynamic loading.
-- Host unit tests для Quick Menu, XSDK input adapter, libretro Core Options, libretro host bridge и static core symbol bindings.
+- Иерархическая модель меню Settings по паттерну SMAS-Xbox-360: Settings → Display / Graphics / Colour / Audio / Controls / Game & Saves / System.
+- Типы меню: Action, Choice, Slider, Toggle, Submenu, Bind, Label, Separator; навигация D-Pad/confirm/back; показ текущих значений и описаний.
+- Display: живой выбор 4:3/16:9; Graphics: живое Point/Linear smoothing и текущий профиль резкости; Controls: live Stick Deadzone slider 0–50%.
+- Genesis Plus GX Core Options V2 динамически вставляются в соответствующие страницы по категориям ядра; неизвестные/неподдерживаемые параметры не выдумываются.
+- System actions: восстановление видеодефолтов и сброс Core Options к значениям ядра.
+- Host unit tests для Quick Menu, XSDK input adapter, libretro Core Options, libretro host bridge, static core symbol bindings и Settings menu model.
 
 ### 13.2 Проверки CI
 
-Последний подтверждённый host CI run #124 для commit `f84e157c31ea3c50e57450004a66081e99b59e07` завершился **success**:
+Последний подтверждённый host CI run #176 для commit `6ea15b3e908fcc815abdf474007929f360b3d2a6` завершился **success**:
 - configure прошёл;
 - все C targets собраны с `-Wall -Wextra -Wpedantic -Werror`;
-- CTest прошёл полностью: **11/11 тестов**, включая libretro host bridge и static core API bindings.
+- CTest прошёл полностью: **14/14 тестов**, включая Settings menu model, video settings, deadzone для P1/P2, libretro host bridge и static core API bindings.
 
-В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
+В XSDK input adapter test используется test-only shim заголовка `xsdk/kernel.h`. Он позволяет компилировать реальный `src/platform/xsdk_input.c` и проверить контракты/логику слотов, deadzone и кэширование, но не заменяет сборку настоящим XSDK toolchain и проверку на приставке.
+
+### 13.2.1 Settings menu model — текущая реализация
+
+Создана отдельная C-модель `src/menu/settings_menu.h/.c`, ориентированная на структуру SMAS-Xbox-360, а не на копирование SNES-специфичного кода.
+
+Страницы:
+- Settings;
+- Display;
+- Graphics;
+- Colour;
+- Audio;
+- Controls;
+- Game & Saves;
+- System.
+
+Модель поддерживает типы Action, Choice, Slider, Toggle, Submenu, Bind, Label, Separator, стек вложенных страниц, выбранную строку, UP/DOWN/LEFT/RIGHT/CONFIRM/BACK и callback изменения для последующего сохранения конфигурации.
+
+Проверяемые связи:
+- Display → 4:3 / 16:9;
+- Graphics → сглаживание Point/Nearest или Linear/Bilinear;
+- Controls → Stick Deadzone 0–50%, шаг 5%;
+- Audio / Controls / Game & Saves / Display → реальные Core Options V2 активного Genesis Plus GX, распределённые по category key;
+- System → восстановить видео-дефолты и сбросить core options.
+
+**Граница реализации:** это проверяемая модель данных и навигации. Полноценная графическая отрисовка этих страниц в NOIR / CHAMPAGNE renderer и подключение видимого меню к реальному XEX ещё не завершены.
 
 ### 13.3 Target build — текущая точка
 
@@ -620,7 +652,8 @@ Xenia smoke test и статический анализ — предварите
 - Нет полноценного Xenos video renderer/presentation path, который выводит кадры core на экран.
 - Нет завершённого audio output/feeder path для реального runtime.
 - Quick Menu state machine умеет приостанавливать вызов core, но полноценная визуальная overlay-панель ещё не подключена к renderer.
-- NOIR / CHAMPAGNE launcher, видимая библиотека ROM и полный центр настроек пока не собраны в runtime UI.
+- Settings menu model и все основные типы пунктов реализованы и проходят host CI; визуальный NOIR / CHAMPAGNE Settings UI ещё не подключён к Xenos renderer / XEX.
+- NOIR / CHAMPAGNE launcher и видимая ROM-библиотека пока не собраны в production runtime.
 - Нет проверки запуска и длительной игры на реальной Xbox 360 Freeboot/RGH/JTAG.
 
 ### Следующий инженерный gate
