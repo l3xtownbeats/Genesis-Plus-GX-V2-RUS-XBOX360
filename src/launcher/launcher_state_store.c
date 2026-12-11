@@ -93,29 +93,23 @@ static bool gx_state_parse_hex16(const char *text, uint64_t *value)
     return true;
 }
 
-bool gx_launcher_state_decode(const char *buffer, size_t length,
-                              const gx_rom_entry *entries,
-                              bool *favorites, uint64_t *last_played,
-                              size_t count)
+static bool gx_state_validate(const char *buffer, size_t length,
+                              size_t *records_end)
 {
     const char *cursor;
     const char *end;
     uint64_t checksum = UINT64_C(14695981039346656037);
     uint64_t stored_checksum;
-    bool saw_footer = false;
 
-    if (buffer == NULL || (count > 0U &&
-        (entries == NULL || favorites == NULL || last_played == NULL)))
-        return false;
-    if (length < sizeof("GXLAUNCHER_STATE_V1\n") - 1U ||
-        memcmp(buffer, "GXLAUNCHER_STATE_V1\n",
-               sizeof("GXLAUNCHER_STATE_V1\n") - 1U) != 0)
+    if (buffer == NULL || length < sizeof("GXLAUNCHER_STATE_V1\\n") - 1U ||
+        memcmp(buffer, "GXLAUNCHER_STATE_V1\\n",
+               sizeof("GXLAUNCHER_STATE_V1\\n") - 1U) != 0)
         return false;
 
-    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\n") - 1U;
+    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\\n") - 1U;
     end = buffer + length;
     while (cursor < end) {
-        const char *line_end = (const char *)memchr(cursor, '\n',
+        const char *line_end = (const char *)memchr(cursor, '\\n',
                                                     (size_t)(end - cursor));
         size_t line_length;
         if (line_end == NULL)
@@ -126,8 +120,9 @@ bool gx_launcher_state_decode(const char *buffer, size_t length,
             if (!gx_state_parse_hex16(cursor + 2, &stored_checksum) ||
                 stored_checksum != checksum || line_end + 1 != end)
                 return false;
-            saw_footer = true;
-            break;
+            if (records_end != NULL)
+                *records_end = (size_t)(cursor - buffer);
+            return true;
         }
 
         if (line_length < 23U || cursor[0] != 'R' || cursor[1] != ' ')
@@ -137,23 +132,51 @@ bool gx_launcher_state_decode(const char *buffer, size_t length,
             unsigned favorite;
             unsigned long long played;
             int consumed = 0;
-            size_t i;
             if (!gx_state_parse_hex16(cursor + 2, &key) ||
                 sscanf(cursor + 18, " %u %llu%n", &favorite, &played,
                        &consumed) != 2 || favorite > 1U ||
                 (size_t)consumed != line_length - 19U)
                 return false;
-
-            for (i = 0U; i < count; ++i) {
-                if (gx_launcher_state_path_key(entries[i].path) == key) {
-                    favorites[i] = favorite != 0U;
-                    last_played[i] = (uint64_t)played;
-                }
-            }
         }
         checksum = gx_state_hash_bytes(checksum,
             (const unsigned char *)cursor, line_length);
         cursor = line_end + 1;
     }
-    return saw_footer;
+    return false;
+}
+
+bool gx_launcher_state_decode(const char *buffer, size_t length,
+                              const gx_rom_entry *entries,
+                              bool *favorites, uint64_t *last_played,
+                              size_t count)
+{
+    const char *cursor;
+    size_t records_end = 0U;
+
+    if ((count > 0U &&
+         (entries == NULL || favorites == NULL || last_played == NULL)) ||
+        !gx_state_validate(buffer, length, &records_end))
+        return false;
+
+    cursor = buffer + sizeof("GXLAUNCHER_STATE_V1\\n") - 1U;
+    while ((size_t)(cursor - buffer) < records_end) {
+        uint64_t key;
+        unsigned favorite;
+        unsigned long long played;
+        int consumed = 0;
+        size_t i;
+        if (!gx_state_parse_hex16(cursor + 2, &key) ||
+            sscanf(cursor + 18, " %u %llu%n", &favorite, &played,
+                   &consumed) != 2)
+            return false;
+
+        for (i = 0U; i < count; ++i) {
+            if (gx_launcher_state_path_key(entries[i].path) == key) {
+                favorites[i] = favorite != 0U;
+                last_played[i] = (uint64_t)played;
+            }
+        }
+        cursor = strchr(cursor, '\\n') + 1;
+    }
+    return true;
 }
