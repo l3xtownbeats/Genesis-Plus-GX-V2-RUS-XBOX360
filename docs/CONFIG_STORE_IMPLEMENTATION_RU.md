@@ -62,5 +62,7 @@ API не выделяет память, не держит глобальное �
 
 Неизвестные ключи и некорректные значения пропускаются с отдельными счётчиками; допустимые значения применяются. Если буфер не вмещает все Core Options overrides, экспорт возвращает `GX_CONFIG_BUFFER_TOO_SMALL`, а не молча теряет часть пользовательских настроек.
 
-**Текущая граница:** сериализатор и round-trip проверены host CI. Автоматический вызов save/load из production UI, конкретные XSDK/FATX file callbacks и проверка поведения на реальном накопителе Xbox 360 ещё не подключены. Поэтому это не следует называть готовым persistent storage в XEX.
+**Текущая граница:** сериализатор и round-trip проверены host CI. Добавлен адаптер `src/platform/xsdk_storage.h/.c`, который связывает generic config callbacks с POSIX API pinned xSDK: `stat`, `fopen/fread/fwrite`, `fflush`, `fsync(fileno(...))`, `fclose`, `rename`, `unlink`. Поток записи обязательно делает flush и закрывает файл до последующего rename; ошибка любого этапа передаётся store как failure.
+
+`tests/xsdk_storage_test.c` проверяет read/write/exists/rename/remove и полный config save/load через адаптер на host POSIX. Это проверяет код и контракт, но не является доказательством работы на физическом FATX-накопителе Xbox 360. Автоматический вызов save/load из production UI и испытание FATX после отключения питания ещё не завершены. Не называть это аппаратно проверенным persistent storage в XEX.
 
