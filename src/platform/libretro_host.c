@@ -226,7 +226,6 @@ gx_quick_menu_event gx_libretro_host_poll_input(gx_libretro_host *host)
 bool gx_libretro_host_resume_game(gx_libretro_host *host)
 {
     unsigned port;
-    bool had_held_input = false;
 
     if (host == NULL || !host->initialized || !host->game_loaded ||
         !gx_xsdk_input_menu_open(&host->input))
@@ -242,17 +241,12 @@ bool gx_libretro_host_resume_game(gx_libretro_host *host)
             state->analog[0][1] > 2048 || state->analog[0][1] < -2048 ||
             state->analog[1][0] > 2048 || state->analog[1][0] < -2048 ||
             state->analog[1][1] > 2048 || state->analog[1][1] < -2048;
-        had_held_input = had_held_input ||
-                         host->release_gate_buttons[port] != 0U ||
-                         host->release_gate_analog[port];
     }
 
     if (host->frame_input_sampled)
         gx_libretro_host_update_release_gates(host);
 
     /* A still-held L3+R3 chord remains independently gated by the hotkey state. */
-    if (had_held_input)
-        return true;
     return true;
 }
 
