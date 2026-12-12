@@ -9,7 +9,9 @@ static const char *const gx_aspect_labels[] = {
 };
 static const char *const gx_shader_values[] = {
     "pixel_perfect", "sharp_bilinear", "bilinear",
-    "crt", "crt_aperture", "lcd_grid"
+    "crt", "crt_aperture", "lcd_grid",
+    "crt_lottes", "crt_aperture_lite", "lcd_handheld",
+    "sharp_bilinear_lite"
 };
 static const char *const gx_shader_labels[] = {
     "Pixel Perfect — исходные пиксели",
@@ -17,7 +19,11 @@ static const char *const gx_shader_labels[] = {
     "Bilinear — мягкое сглаживание",
     "CRT — кинескоп",
     "CRT Aperture — RGB-решётка",
-    "LCD Grid — портативный экран"
+    "LCD Grid — портативный экран",
+    "CRT Lottes — ЭКСПЕРИМЕНТАЛЬНЫЙ",
+    "CRT Aperture Lite — ЭКСПЕРИМЕНТАЛЬНЫЙ",
+    "LCD Handheld — ЭКСПЕРИМЕНТАЛЬНЫЙ",
+    "Sharp Bilinear Lite — ЭКСПЕРИМЕНТАЛЬНЫЙ"
 };
 static const char *const gx_theme_values[] = { "noir", "midnight", "emerald" };
 static const char *const gx_theme_labels[] = {
