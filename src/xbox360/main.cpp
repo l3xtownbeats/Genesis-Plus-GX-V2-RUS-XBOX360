@@ -231,7 +231,7 @@ static void apply_menu_style()
         style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.40f, 0.78f, 0.57f, 1.0f);
         style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.56f, 0.88f, 0.68f, 1.0f);
         style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.40f, 0.78f, 0.57f, 0.95f);
-    }    }
+    }
 
     /* FESTIVE WINTER SHELL: midnight blue, evergreen, cranberry and champagne. */
     style.WindowRounding = 12.0f;
