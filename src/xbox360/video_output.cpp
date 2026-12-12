@@ -44,7 +44,7 @@ bool GxVideoOutput::init(unsigned output_width, unsigned output_height)
 
     /* Xenos resolves use 32-pixel-wide bands; the display target must align. */
     if (output_width == 0U || output_height == 0U ||
-        (output_width % 32U) != 0U || (output_height % 32U) != 0U)
+        (output_width % 32U) != 0U)
         return false;
 
     output_width_ = output_width;
