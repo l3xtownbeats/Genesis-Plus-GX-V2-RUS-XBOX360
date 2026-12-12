@@ -47,6 +47,7 @@ gx_config_status gx_frontend_settings_codec_collect(
     static const char *const base_keys[GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT] = {
         "video.aspect",
         "video.smoothing",
+        "video.shader",
         "input.deadzone",
         "ui.theme",
         "ui.scale"
@@ -76,8 +77,10 @@ gx_config_status gx_frontend_settings_codec_collect(
     if (video == NULL)
         return GX_CONFIG_INVALID_ARGUMENT;
 
-    if (video->aspect != GX_VIDEO_ASPECT_4_3 &&
-        video->aspect != GX_VIDEO_ASPECT_16_9)
+    if ((video->aspect != GX_VIDEO_ASPECT_4_3 &&
+         video->aspect != GX_VIDEO_ASPECT_16_9) ||
+        video->shader_profile < GX_VIDEO_SHADER_PIXEL_PERFECT ||
+        video->shader_profile >= GX_VIDEO_SHADER_PROFILE_COUNT)
         return GX_CONFIG_INVALID_FORMAT;
 
     {
@@ -90,9 +93,11 @@ gx_config_status gx_frontend_settings_codec_collect(
                      video->aspect == GX_VIDEO_ASPECT_4_3 ? "4:3" : "16:9") < 0 ||
             snprintf(base_values[1], GX_CONFIG_VALUE_MAX, "%u",
                      video->smoothing_enabled ? 1U : 0U) < 0 ||
-            snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u", deadzone) < 0 ||
-            snprintf(base_values[3], GX_CONFIG_VALUE_MAX, "%u", host->ui_theme) < 0 ||
-            snprintf(base_values[4], GX_CONFIG_VALUE_MAX, "%u", host->ui_scale) < 0)
+            snprintf(base_values[2], GX_CONFIG_VALUE_MAX, "%u",
+                     (unsigned)video->shader_profile) < 0 ||
+            snprintf(base_values[3], GX_CONFIG_VALUE_MAX, "%u", deadzone) < 0 ||
+            snprintf(base_values[4], GX_CONFIG_VALUE_MAX, "%u", host->ui_theme) < 0 ||
+            snprintf(base_values[5], GX_CONFIG_VALUE_MAX, "%u", host->ui_scale) < 0)
             return GX_CONFIG_INVALID_FORMAT;
     }
 
@@ -214,6 +219,28 @@ gx_config_status gx_frontend_settings_codec_apply(
                     ++report->invalid_values;
             } else if (report != NULL) {
                 ++report->invalid_values;
+            }
+        } else if (strcmp(key, "video.shader") == 0) {
+            unsigned parsed = 0U;
+            const unsigned char *cursor = (const unsigned char *)value;
+            bool valid = cursor != NULL && *cursor != 0U;
+            while (valid && *cursor != 0U) {
+                if (*cursor < '0' || *cursor > '9') {
+                    valid = false;
+                    break;
+                }
+                parsed = parsed * 10U + (unsigned)(*cursor - '0');
+                if (parsed >= GX_VIDEO_SHADER_PROFILE_COUNT) {
+                    valid = false;
+                    break;
+                }
+                ++cursor;
+            }
+            if (!valid ||
+                !gx_libretro_host_set_video_shader_profile(
+                    host, (gx_video_shader_profile)parsed)) {
+                if (report != NULL)
+                    ++report->invalid_values;
             }
         } else if (strcmp(key, "input.deadzone") == 0) {
             unsigned deadzone;
