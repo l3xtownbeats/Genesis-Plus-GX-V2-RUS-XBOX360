@@ -86,7 +86,7 @@ const gx_shader_quality_profile *gx_shader_quality_profile_at(size_t index)
 
 const gx_shader_quality_profile *gx_shader_quality_profile_default(void)
 {
-    return &gx_approved_profiles[0];
+    return &gx_approved_profiles[1];
 }
 
 const gx_shader_quality_profile *gx_shader_quality_profile_find(
