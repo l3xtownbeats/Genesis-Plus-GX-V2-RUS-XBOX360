@@ -167,7 +167,7 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
 
     assert(gx_settings_menu_get_item(&menu, 0U, &smoothing));
     assert(smoothing.kind == GX_SETTINGS_ITEM_TOGGLE);
-    assert(strcmp(smoothing.label, "Сглаживание текстур") == 0);
+    assert(strcmp(smoothing.label, "Сглаживание изображения") == 0);
     assert(smoothing.value == 0);
     assert(strstr(smoothing.value_text, "ВЫКЛ") != NULL);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
