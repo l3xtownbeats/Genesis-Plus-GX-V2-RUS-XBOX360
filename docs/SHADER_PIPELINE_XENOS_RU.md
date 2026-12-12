@@ -27,24 +27,22 @@ xSDK использует цепочку GLSL → glslang → SPIR-V → xost �
 
 В настройках доступны Sharp Bilinear, Bilinear, CRT, CRT Aperture и LCD Grid. Выбор профиля действует в текущем сеансе; сохранение профиля в конфигурацию и двухслотовая multi-pass chain ещё не реализованы.
 
-## План runtime-прохода
+## Следующий этап: двухслотовая цепочка
 
-1. Сохранить исходную core texture как входной кадр.
-2. Создать fullscreen quad с UV, vertex shader и выбранным pixel shader.
-3. Установить texture/sampler, vertex layout и push constants через xSDK API.
-4. Выполнить один pass в eDRAM render target и resolve в tiled texture.
-5. Если включён второй слот, передать результат первого прохода на вход второго.
-6. Вывести финальную texture в экранный viewport.
-7. Если оба слота выключены — использовать исходный ImGui Image path без дополнительного GPU draw.
-
-Слот 2 должен получать исходный core frame, если слот 1 выключен. Отключение обоих слотов обязано восстанавливать исходное изображение без изменения цвета.
+1. Создать отдельные промежуточные XSDK textures с совместимым tiled layout.
+2. Выполнить Slot 1 в eDRAM target и resolve в промежуточную текстуру.
+3. Передать результат Slot 1 как вход Slot 2; если Slot 1 выключен, Slot 2 читает исходный core frame.
+4. Resolve финального результата и вывести его в экранный viewport.
+5. Синхронизировать чтение/запись текстур GPU fences и исключить read/write aliasing.
+6. Добавить независимые intensity controls и сохранение двух выбранных профилей.
 
 ## Ограничения и release gate
 
-- Нельзя объявлять профиль runtime-ready только потому, что его GLSL вошёл в CMake.
-- Нужны успешная компиляция Xenos container, корректные sampler bindings/push constants, GPU textured-pass probe и pixel comparison.
-- Render target и output texture должны иметь совместимые размеры и tiled layout; чтение/перезапись ресурсов защищается GPU fences.
-- Проверить frame pacing, память и input latency на реальной Xbox 360.
-- До hardware validation пользовательское меню не должно показывать эти профили как уже работающие.
+- Текущий код реализует один shader pass; chained multi-pass пока не реализован.
+- Успешная генерация Xenos containers и сборка XEX обязательны для подтверждения build integration.
+- Затем нужны pixel comparison passthrough/original, проверка push-constant layout и sampler bindings.
+- Render-target resolve, tiled layout и GPU fences должны быть проверены на реальном кадре.
+- Измерить frame-time/input latency и проверить 60 FPS в тяжёлых сценах на физической Xbox 360.
+- Наличие профиля в меню означает наличие runtime-кода, но не заменяет аппаратную валидацию.
 
 Текущий default остаётся Pixel Perfect / Point.
