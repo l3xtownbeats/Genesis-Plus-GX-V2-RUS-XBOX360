@@ -81,6 +81,8 @@ static bool g_settings_saved_notice = false;
 static bool g_library_ready = false;
 static bool g_quit = false;
 static bool g_settings_page = false;
+static bool g_authors_page = false;
+static bool g_exit_confirmation = false;
 static bool g_reset_confirmation = false;
 static unsigned g_width = kDisplayWidth;
 static unsigned g_height = kDisplayHeight;
@@ -550,8 +552,18 @@ static void draw_header()
         g_settings_page = true;
     }
     ImGui::SameLine();
-    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 230.0f);
-    ImGui::TextDisabled("НАЙДЕНО: %u",
+    if (ImGui::Button("АВТОРЫ", ImVec2(130.0f, 42.0f))) {
+        if (g_settings_page)
+            (void)save_settings(false);
+        g_settings_page = false;
+        g_authors_page = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("ВЫХОД", ImVec2(110.0f, 42.0f)))
+        g_exit_confirmation = true;
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 150.0f);
+    ImGui::TextDisabled("%u ИГР",
         static_cast<unsigned>(g_scan_result.count));
     ImGui::Separator();
 }
@@ -649,6 +661,8 @@ static void draw_game_library()
                     ImGui::PopStyleColor();
                 if (ImGui::IsItemFocused())
                     g_library.selected_view = view;
+                if (selected)
+                    ImGui::SetScrollHereY(0.5f);
                 ImGui::PopID();
             }
         }
@@ -743,6 +757,58 @@ static const char *settings_value_text(
     if (!item.enabled)
         return "НЕДОСТУПНО";
     return "";
+}
+
+static void draw_authors()
+{
+    draw_header();
+    ImGui::SetCursorPos(ImVec2(48.0f, 104.0f));
+    ImGui::BeginChild("##authors-panel", ImVec2(1184.0f, 530.0f), true);
+    ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
+                       "АВТОРЫ И БЛАГОДАРНОСТИ");
+    ImGui::Separator();
+    ImGui::Spacing();
+    ImGui::Text("Genesis Plus GX");
+    ImGui::TextWrapped("Автор оригинального эмулятора — Eke-Eke; благодарность всем участникам проекта Genesis Plus GX.");
+    ImGui::Spacing();
+    ImGui::Text("Xbox 360 port / frontend");
+    ImGui::TextWrapped("Портирование, интеграция Xbox 360 host, интерфейс NOIR / CHAMPAGNE и сборочная инфраструктура — проект Genesis Plus GX for Xbox 360 (FREEBOOT/RUS).");
+    ImGui::Spacing();
+    ImGui::Text("Технологии");
+    ImGui::BulletText("xSDK / XenosWorks — Xbox 360 toolchain и низкоуровневый backend.");
+    ImGui::BulletText("Dear ImGui — интерфейс лаунчера; автор Omar Cornut и contributors.");
+    ImGui::BulletText("Libretro — API интеграции эмуляторного ядра.");
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::TextDisabled("Сторонние компоненты сохраняют собственные лицензии и авторские права.");
+    ImGui::TextDisabled("Версия сборки и контрольные суммы указаны в BUILD_MANIFEST.txt.");
+    ImGui::EndChild();
+}
+
+static void draw_exit_confirmation()
+{
+    if (!g_exit_confirmation)
+        return;
+    ImGui::OpenPopup("ВЫХОД ИЗ ЭМУЛЯТОРА");
+    ImGui::SetNextWindowSize(ImVec2(480.0f, 190.0f));
+    if (ImGui::BeginPopupModal("ВЫХОД ИЗ ЭМУЛЯТОРА", nullptr,
+            ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::TextWrapped("Закрыть Genesis Plus GX и вернуться в оболочку Xbox 360?");
+        ImGui::Spacing();
+        if (ImGui::Button("ВЫЙТИ", ImVec2(210.0f, 48.0f))) {
+            (void)save_settings(false);
+            (void)save_launcher_state();
+            g_quit = true;
+            g_exit_confirmation = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("ОТМЕНА", ImVec2(210.0f, 48.0f))) {
+            g_exit_confirmation = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 static void draw_settings()
@@ -1019,8 +1085,11 @@ int main()
             draw_game();
         else if (g_settings_page)
             draw_settings();
+        else if (g_authors_page)
+            draw_authors();
         else
             draw_game_library();
+        draw_exit_confirmation();
         ImGui::Render();
 
         uint32_t backbuffer = 0U;
