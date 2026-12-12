@@ -6,6 +6,7 @@
 
 #include <libretro.h>
 #include <xsdk/texture.h>
+#include <xsdk/shader.h>
 
 #include "video_settings.h"
 
@@ -20,7 +21,7 @@ public:
     GxVideoOutput();
     ~GxVideoOutput();
 
-    bool init();
+    bool init(unsigned output_width, unsigned output_height);
     void shutdown();
 
     /* Called synchronously from retro_video_refresh_t; never touches the GPU. */
@@ -56,14 +57,14 @@ private:
                             unsigned width,
                             enum retro_pixel_format format);
 
-    Slot slots_[BufferCount];
+    bool render_sharp_bilinear(const Slot &slot, float x, float y, float width, float height);\n\n    Slot slots_[BufferCount];
     uint32_t staging_[MaxWidth * MaxHeight];
     unsigned current_slot_;
     unsigned pending_width_;
     unsigned pending_height_;
     enum retro_pixel_format pending_format_;
     bool pending_;
-    bool initialized_;
+    bool initialized_;\n    XsdkTexture processed_texture_;\n    XsdkShader vertex_shader_;\n    XsdkShader sharp_bilinear_shader_;\n    XsdkSamplerState sampler_state_;\n    volatile uint32_t *quad_vertices_;\n    uint32_t output_width_;\n    uint32_t output_height_;\n    uint32_t shader_fence_;\n    bool processed_texture_allocated_;\n    bool vertex_shader_loaded_;\n    bool pixel_shader_loaded_;\n    bool shader_output_busy_;\n    bool shader_output_used_;
 };
 
 #endif
