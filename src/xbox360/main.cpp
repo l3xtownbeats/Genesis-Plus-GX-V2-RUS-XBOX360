@@ -1184,7 +1184,22 @@ int main()
 
     load_settings();
     gx_settings_menu_init(&g_settings_menu, &g_host,
-                          [](void *) { mark_settings_dirty(); }, nullptr);
+                          [](void *) {
+                              mark_settings_dirty();
+                              const gx_video_settings *video =
+                                  gx_libretro_host_get_video_settings(&g_host);
+                              if (video != nullptr)
+                                  (void)g_video.set_shader_profile(
+                                      static_cast<GxShaderProfile>(
+                                          video->shader_profile));
+                          }, nullptr);
+    {
+        const gx_video_settings *video =
+            gx_libretro_host_get_video_settings(&g_host);
+        if (video != nullptr)
+            (void)g_video.set_shader_profile(
+                static_cast<GxShaderProfile>(video->shader_profile));
+    }
     (void)gx_settings_menu_show(&g_settings_menu);
     scan_rom_library();
 
