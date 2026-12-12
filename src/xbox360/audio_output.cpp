@@ -79,14 +79,13 @@ void GxAudioOutput::shutdown()
     }
 
     if (thread_ != 0U) {
-        const int64_t zero_timeout = 0;
-        for (unsigned attempt = 0U; attempt < 5000U; ++attempt) {
-            const NTSTATUS wait_status =
-                NtWaitForSingleObjectEx(thread_, USER_MODE, 0U, &zero_timeout);
-            if (wait_status != STATUS_TIMEOUT)
-                break;
-            xsdk_thread_sleep(1U);
-        }
+        /*
+         * Closing the audio device wakes a feeder blocked in
+         * xsdk_audio_next_frame(). Wait for actual thread termination before
+         * releasing its handle; a bounded poll followed by NtClose could
+         * leave the feeder accessing this object after shutdown returned.
+         */
+        (void)NtWaitForSingleObjectEx(thread_, USER_MODE, 0U, nullptr);
         NtClose(thread_);
         thread_ = 0U;
     }
