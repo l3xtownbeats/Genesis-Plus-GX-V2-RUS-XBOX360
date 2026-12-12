@@ -78,6 +78,10 @@ void GxVideoOutput::initialize_shader_pipeline()
     for (unsigned i = 0U; i < GX_SHADER_PROFILE_COUNT - 1U; ++i)
         shader_runtime_ready_ = shader_runtime_ready_ || pixel_shader_loaded_[i];
     shader_runtime_ready_ = shader_runtime_ready_ && vertex_shader_loaded_;
+
+    /* Prefer Sharp Bilinear, but never leave a missing shader selected. */
+    if (!shader_runtime_ready_ || !pixel_shader_loaded_[0])
+        shader_profile_ = GX_SHADER_PROFILE_PIXEL_PERFECT;
 }
 
 void GxVideoOutput::release_shader_pipeline()
