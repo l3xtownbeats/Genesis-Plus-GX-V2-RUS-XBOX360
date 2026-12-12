@@ -527,8 +527,12 @@ static void process_launcher_input()
             (void)gx_launcher_model_set_sort(
                 &g_library, static_cast<gx_launcher_sort>(next));
         }
-        if ((pressed & INPUT_GAMEPAD_BACK) != 0U)
-            g_quit = true;
+        if ((pressed & INPUT_GAMEPAD_BACK) != 0U) {
+            if (g_authors_page)
+                g_authors_page = false;
+            else
+                g_exit_confirmation = true;
+        }
     }
 
     /* Settings writes are deferred until an explicit exit/save point. */
@@ -544,12 +548,14 @@ static void draw_header()
         if (g_settings_page)
             (void)save_settings(false);
         g_settings_page = false;
+        g_authors_page = false;
     }
     ImGui::SameLine();
     if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f))) {
         if (!g_settings_page)
             (void)gx_settings_menu_show(&g_settings_menu);
         g_settings_page = true;
+        g_authors_page = false;
     }
     ImGui::SameLine();
     if (ImGui::Button("АВТОРЫ", ImVec2(130.0f, 42.0f))) {
