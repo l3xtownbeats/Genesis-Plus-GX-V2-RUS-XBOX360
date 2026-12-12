@@ -2,10 +2,100 @@
 
 #include <cstring>
 
+#include "genesis_plus_gx_xbox360_shaders.h"
+
 #include "imgui.h"
 #include "genesis_plus_gx_xbox360_shaders.h"
 #include "xsdk/gpu.h"
 #include "xsdk/shader.h"
+#include "xsdk/shader.h"
+
+
+void GxVideoOutput::initialize_shader_pipeline()
+{
+    static const XsdkVertexElement layout[] = {
+        { .usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT2,
+          .stream = 0U, .offset_bytes = 0U },
+        { .usage = XSDK_USAGE_TEXCOORD, .usage_index = 0U,
+          .format = XSDK_VERTEX_FLOAT2, .stream = 0U, .offset_bytes = 8U }
+    };
+    static const uint32_t stream_strides[] = { 16U };
+    static const float quad[] = {
+        -1.0f, -1.0f, 0.0f, 1.0f,
+         1.0f, -1.0f, 1.0f, 1.0f,
+        -1.0f,  1.0f, 0.0f, 0.0f,
+         1.0f,  1.0f, 1.0f, 0.0f
+    };
+    static const XsdkBuiltShader *const built_pixel_shaders[] = {
+        &smas_sharp_bilinear_xenos_frag,
+        &smas_bilinear_xenos_frag,
+        &smas_crt_xenos_frag,
+        &smas_crt_aperture_xenos_frag,
+        &smas_lcd_grid_xenos_frag
+    };
+
+    if (!NT_SUCCESS(xsdk_shader_load(&vertex_shader_, video_quad_vert.container,
+                                     video_quad_vert.container_bytes)))
+        return;
+    vertex_shader_loaded_ = true;
+
+    if (!NT_SUCCESS(xsdk_shader_set_vertex_layout(
+            &vertex_shader_, layout,
+            sizeof(layout) / sizeof(layout[0]), stream_strides)))
+        return;
+
+    for (unsigned i = 0U; i < GX_SHADER_PROFILE_COUNT - 1U; ++i) {
+        if (NT_SUCCESS(xsdk_shader_load(
+                &pixel_shaders_[i], built_pixel_shaders[i]->container,
+                built_pixel_shaders[i]->container_bytes)))
+            pixel_shader_loaded_[i] = true;
+    }
+
+    quad_vertices_ = xsdk_gpu_alloc(sizeof(quad));
+    if (quad_vertices_ == nullptr)
+        return;
+
+    uint32_t words[sizeof(quad) / sizeof(uint32_t)];
+    std::memcpy(words, quad, sizeof(quad));
+    for (unsigned i = 0U; i < sizeof(words) / sizeof(words[0]); ++i)
+        quad_vertices_[i] = words[i];
+    xsdk_gpu_invalidate(xsdk_gpu_address(quad_vertices_), sizeof(quad));
+
+    XsdkSampler sampler = {};
+    sampler.mag_filter = XSDK_FILTER_LINEAR;
+    sampler.min_filter = XSDK_FILTER_LINEAR;
+    sampler.mip_filter = XSDK_FILTER_POINT;
+    sampler.address_u = XSDK_ADDRESS_CLAMP;
+    sampler.address_v = XSDK_ADDRESS_CLAMP;
+    sampler.address_w = XSDK_ADDRESS_CLAMP;
+    sampler.level_count = 1U;
+    sampler.border = XSDK_BORDER_BLACK;
+    xsdk_texture_sampler_state(&linear_sampler_, &sampler);
+
+    for (unsigned i = 0U; i < GX_SHADER_PROFILE_COUNT - 1U; ++i)
+        shader_runtime_ready_ = shader_runtime_ready_ || pixel_shader_loaded_[i];
+    shader_runtime_ready_ = shader_runtime_ready_ && vertex_shader_loaded_;
+}
+
+void GxVideoOutput::release_shader_pipeline()
+{
+    shader_draw_pending_ = false;
+    shader_runtime_ready_ = false;
+    if (quad_vertices_ != nullptr) {
+        xsdk_gpu_free(quad_vertices_);
+        quad_vertices_ = nullptr;
+    }
+    for (unsigned i = 0U; i < GX_SHADER_PROFILE_COUNT - 1U; ++i) {
+        if (pixel_shader_loaded_[i]) {
+            xsdk_shader_free(&pixel_shaders_[i]);
+            pixel_shader_loaded_[i] = false;
+        }
+    }
+    if (vertex_shader_loaded_) {
+        xsdk_shader_free(&vertex_shader_);
+        vertex_shader_loaded_ = false;
+    }
+}
 
 GxVideoOutput::GxVideoOutput()
     : current_slot_(BufferCount)
@@ -136,12 +226,14 @@ bool GxVideoOutput::init(unsigned output_width, unsigned output_height)
     };
     xsdk_texture_sampler_state(&sampler_state_, &sampler);
 
+    initialize_shader_pipeline();
     initialized_ = true;
     return true;
 }
 
 void GxVideoOutput::shutdown()
 {
+    release_shader_pipeline();
     if (shader_output_busy_ && !xsdk_gpu_fence_done(shader_fence_))
         (void)xsdk_gpu_wait(shader_fence_, 1000U);
 
@@ -340,10 +432,23 @@ bool GxVideoOutput::render_sharp_bilinear(
 void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
                                     bool smoothing_enabled)
 {
+    shader_draw_pending_ = false;
     if (!has_frame() || width <= 0.0f || height <= 0.0f)
         return;
 
+    if (shader_profile_ != GX_SHADER_PROFILE_PIXEL_PERFECT &&
+        shader_runtime_ready_ &&
+        pixel_shader_loaded_[static_cast<unsigned>(shader_profile_) - 1U]) {
+        shader_x_ = x;
+        shader_y_ = y;
+        shader_width_ = width;
+        shader_height_ = height;
+        shader_draw_pending_ = true;
+        return;
+    }
+
     const Slot &slot = slots_[current_slot_];
+    const ImVec2 size(width, height);
     const ImVec2 uv0(0.0f, 0.0f);
     const ImVec2 uv1(
         static_cast<float>(slot.width) / static_cast<float>(MaxWidth),
@@ -355,20 +460,8 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
     const ImDrawCallback linear =
         ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear;
 
-    if (smoothing_enabled && render_sharp_bilinear(slot, x, y, width, height)) {
-        if (linear != nullptr)
-            draw_list->AddCallback(linear, nullptr);
-        ImGui::SetCursorScreenPos(ImVec2(0.0f, 0.0f));
-        ImGui::Image(
-            static_cast<ImTextureID>(reinterpret_cast<intptr_t>(
-                &processed_texture_)),
-            ImVec2(static_cast<float>(output_width_),
-                   static_cast<float>(output_height_)),
-            ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
-        return;
-    }
-
-    const ImDrawCallback selected_sampler = smoothing_enabled ? linear : nearest;
+    const ImDrawCallback selected_sampler =
+        smoothing_enabled ? linear : nearest;
     if (selected_sampler != nullptr)
         draw_list->AddCallback(selected_sampler, nullptr);
 
@@ -376,10 +469,135 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
     ImGui::Image(
         static_cast<ImTextureID>(reinterpret_cast<intptr_t>(
             const_cast<XsdkTexture *>(&slot.texture))),
-        ImVec2(width, height), uv0, uv1);
+        size,
+        uv0,
+        uv1);
 
     if (linear != nullptr)
         draw_list->AddCallback(linear, nullptr);
+}
+
+bool GxVideoOutput::render_shader_pass(float framebuffer_width,
+                                       float framebuffer_height)
+{
+    if (!shader_draw_pending_)
+        return false;
+
+    shader_draw_pending_ = false;
+    if (!shader_runtime_ready_ ||
+        shader_profile_ == GX_SHADER_PROFILE_PIXEL_PERFECT ||
+        !has_frame() ||
+        shader_width_ <= 0.0f || shader_height_ <= 0.0f)
+        return false;
+
+    const unsigned shader_index =
+        static_cast<unsigned>(shader_profile_) - 1U;
+    if (shader_index >= GX_SHADER_PROFILE_COUNT - 1U ||
+        !pixel_shader_loaded_[shader_index])
+        return false;
+
+    const Slot &slot = slots_[current_slot_];
+
+    /* The SMAS/Xenos filters use a linear source sampler and a single eDRAM pass. */
+    XsdkRaster raster_setting = {};
+    XsdkRasterState raster_state = {};
+    raster_setting.cull = XSDK_CULL_NONE;
+    raster_setting.fill = XSDK_FILL_SOLID;
+    xsdk_gpu_raster_state(&raster_state, &raster_setting);
+    xsdk_gpu_set_raster(&raster_state);
+
+    xsdk_gpu_set_viewport(shader_x_, shader_y_, shader_width_,
+                          shader_height_, 0.0f, 1.0f);
+    xsdk_gpu_set_shaders(&vertex_shader_, &pixel_shaders_[shader_index]);
+    xsdk_built_shader_set_literals(&video_quad_vert);
+
+    static const XsdkBuiltShader *const built_pixel_shaders[] = {
+        &smas_sharp_bilinear_xenos_frag,
+        &smas_bilinear_xenos_frag,
+        &smas_crt_xenos_frag,
+        &smas_crt_aperture_xenos_frag,
+        &smas_lcd_grid_xenos_frag
+    };
+    static const uint32_t sampler_slots[] = {
+        SMAS_SHARP_BILINEAR_XENOS_FRAG_SAMPLER_0_0,
+        SMAS_BILINEAR_XENOS_FRAG_SAMPLER_0_0,
+        SMAS_CRT_XENOS_FRAG_SAMPLER_0_0,
+        SMAS_CRT_APERTURE_XENOS_FRAG_SAMPLER_0_0,
+        SMAS_LCD_GRID_XENOS_FRAG_SAMPLER_0_0
+    };
+    static const uint32_t push_registers[] = {
+        SMAS_SHARP_BILINEAR_XENOS_FRAG_PUSH,
+        SMAS_BILINEAR_XENOS_FRAG_PUSH,
+        SMAS_CRT_XENOS_FRAG_PUSH,
+        SMAS_CRT_APERTURE_XENOS_FRAG_PUSH,
+        SMAS_LCD_GRID_XENOS_FRAG_PUSH
+    };
+    static const uint32_t push_register_counts[] = {
+        SMAS_SHARP_BILINEAR_XENOS_FRAG_PUSH_REGISTERS,
+        SMAS_BILINEAR_XENOS_FRAG_PUSH_REGISTERS,
+        SMAS_CRT_XENOS_FRAG_PUSH_REGISTERS,
+        SMAS_CRT_APERTURE_XENOS_FRAG_PUSH_REGISTERS,
+        SMAS_LCD_GRID_XENOS_FRAG_PUSH_REGISTERS
+    };
+
+    xsdk_built_shader_set_literals(built_pixel_shaders[shader_index]);
+    xsdk_gpu_set_texture(sampler_slots[shader_index], &slot.texture,
+                         &linear_sampler_);
+
+    const float source_width = static_cast<float>(slot.width);
+    const float source_height = static_cast<float>(slot.height);
+    const float output_width = shader_width_;
+    const float output_height = shader_height_;
+    const float scanline_strength =
+        shader_profile_ == GX_SHADER_PROFILE_CRT ? 0.58f :
+        shader_profile_ == GX_SHADER_PROFILE_CRT_APERTURE ? 0.68f :
+        shader_profile_ == GX_SHADER_PROFILE_LCD_GRID ? 0.52f : 0.0f;
+
+    /* Seven vec4s match the shared SMAS Xenos Push block; unused fields stay neutral. */
+    const float push[28] = {
+        shader_x_, shader_y_, output_width, output_height,
+        source_width, source_height,
+        1.0f / static_cast<float>(MaxWidth),
+        1.0f / static_cast<float>(MaxHeight),
+        output_width, output_height,
+        1.0f / output_width, 1.0f / output_height,
+        0.0f, scanline_strength, 0.0f, 0.0f,
+        1.0f, 1.0f, 1.0f, 1.0f,
+        0.0f, 0.0f, source_width, source_height,
+        1.0f, 0.0f, 0.0f, 0.0f
+    };
+    xsdk_gpu_set_pixel_constants(push_registers[shader_index], push,
+                                 push_register_counts[shader_index]);
+    xsdk_gpu_set_vertices(0U, xsdk_gpu_address(quad_vertices_),
+                          4U * 4U * sizeof(uint32_t));
+    xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_STRIP, 4U);
+
+    /* Restore the full target viewport before ImGui draws the menu and overlays. */
+    xsdk_gpu_set_viewport(0.0f, 0.0f, framebuffer_width,
+                          framebuffer_height, 0.0f, 1.0f);
+    return true;
+}
+
+bool GxVideoOutput::set_shader_profile(GxShaderProfile profile)
+{
+    const unsigned value = static_cast<unsigned>(profile);
+    if (value >= GX_SHADER_PROFILE_COUNT)
+        return false;
+    if (profile != GX_SHADER_PROFILE_PIXEL_PERFECT &&
+        (!shader_runtime_ready_ || !pixel_shader_loaded_[value - 1U]))
+        return false;
+    shader_profile_ = profile;
+    return true;
+}
+
+GxShaderProfile GxVideoOutput::shader_profile() const
+{
+    return shader_profile_;
+}
+
+bool GxVideoOutput::shader_runtime_ready() const
+{
+    return shader_runtime_ready_;
 }
 
 void GxVideoOutput::mark_current_texture_used()
