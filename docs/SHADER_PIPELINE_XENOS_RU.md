@@ -23,7 +23,9 @@ xSDK использует цепочку GLSL → glslang → SPIR-V → xost �
 
 ## Текущая архитектура frontend
 
-Текущий `GxVideoOutput` загружает core frame в кольцо из трёх XSDK textures и рисует его через ImGui Image. Shader containers пока не загружаются в игровой кадр. Активный runtime profile остаётся Pixel Perfect / Point, а выбранные фильтры проходят только shader build integration до завершения GPU pipeline.
+`GxVideoOutput` загружает core frame в кольцо из трёх XSDK textures. При запуске он загружает общий `video_quad.vert` и пять раздельных pixel-shader containers. Если выбран Pixel Perfect, кадр выводится прежним ImGui Image path. Для остальных профилей `draw_game_image()` ставит pass в очередь, а главный цикл после `xsdk_gpu_set_target()` выполняет `render_shader_pass()` до ImGui overlays: устанавливаются shaders/literals, push constants, texture+sampler, vertex stream и triangle strip. Итоговый framebuffer затем проходит обычный `xsdk_gpu_resolve()` и present.
+
+В настройках доступны Sharp Bilinear, Bilinear, CRT, CRT Aperture и LCD Grid. Выбор профиля действует в текущем сеансе; сохранение профиля в конфигурацию и двухслотовая multi-pass chain ещё не реализованы.
 
 ## План runtime-прохода
 
