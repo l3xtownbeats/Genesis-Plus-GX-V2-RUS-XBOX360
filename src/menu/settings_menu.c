@@ -62,8 +62,8 @@ static const gx_static_menu_item gx_display_items[] = {
 };
 
 static const gx_static_menu_item gx_graphics_items[] = {
-    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание изображения",
-      "ВЫКЛ — максимальная пиксельная чёткость (Point/Nearest). ВКЛ — оригинальное мягкое сглаживание при масштабировании (Linear/Bilinear).",
+    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание резервного режима",
+      "Влияет только на запасной вывод через ImGui, если выбранный Xenos-шейдер недоступен. Основной фильтр выбирается ниже.",
       GX_SETTINGS_PAGE_ROOT },
     { GX_SETTINGS_ITEM_CHOICE, "graphics.shader_profile", "Фильтр изображения",
       "Выбор аппаратного Xenos-фильтра. Sharp Bilinear рекомендован для чёткого масштабирования пиксельной графики.",
@@ -450,7 +450,8 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
                 gx_host_ready(menu)
                     ? gx_libretro_host_get_video_settings(menu->host)
                     : NULL;
-            item->value_text = video != NULL
+            item->value_text = video != NULL &&
+                video->shader_profile < GX_VIDEO_SHADER_PROFILE_COUNT
                 ? gx_shader_labels[video->shader_profile]
                 : "Sharp Bilinear — рекомендованный режим";
             item->enabled = video != NULL;
