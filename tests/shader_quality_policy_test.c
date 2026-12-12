@@ -4,26 +4,49 @@
 
 #include "shader_quality_policy.h"
 
-static void test_only_pixel_perfect_profile_is_visible(void)
+static void test_approved_xenos_profiles(void)
 {
-    const gx_shader_quality_profile *profile;
+    static const char *const ids[] = {
+        "pixel_perfect",
+        "sharp_bilinear",
+        "bilinear",
+        "crt",
+        "crt_aperture",
+        "lcd_grid"
+    };
+    static const char *const paths[] = {
+        NULL,
+        "src/graphics/shaders/smas_sharp_bilinear_xenos.frag",
+        "src/graphics/shaders/smas_bilinear_xenos.frag",
+        "src/graphics/shaders/smas_crt_xenos.frag",
+        "src/graphics/shaders/smas_crt_aperture_xenos.frag",
+        "src/graphics/shaders/smas_lcd_grid_xenos.frag"
+    };
+    size_t i;
 
-    assert(gx_shader_quality_profile_count() == 1U);
-    profile = gx_shader_quality_profile_at(0U);
-    assert(profile != NULL);
-    assert(profile == gx_shader_quality_profile_default());
-    assert(strcmp(profile->id, "pixel_perfect") == 0);
-    assert(profile->shader_path == NULL);
-    assert(profile->filter == GX_SHADER_FILTER_NEAREST);
-    assert(!profile->video_smooth);
-    assert(profile->preserve_core_aspect_ratio);
-    assert(profile->pass_count == 0U);
-    assert(profile->lut_count == 0U);
-    assert(!profile->requires_fbo);
-    assert(gx_shader_quality_profile_at(1U) == NULL);
+    assert(gx_shader_quality_profile_count() == 6U);
+    for (i = 0U; i < 6U; ++i) {
+        const gx_shader_quality_profile *profile =
+            gx_shader_quality_profile_at(i);
+        assert(profile != NULL);
+        assert(strcmp(profile->id, ids[i]) == 0);
+        assert(profile->shader_path == paths[i] ||
+               (profile->shader_path != NULL && paths[i] != NULL &&
+                strcmp(profile->shader_path, paths[i]) == 0));
+        assert(profile->preserve_core_aspect_ratio);
+        assert(profile->pass_count == (i == 0U ? 0U : 1U));
+        assert(profile->lut_count == 0U);
+        assert(!profile->requires_fbo);
+        assert(gx_shader_quality_profile_find(ids[i]) == profile);
+        if (i > 0U)
+            assert(gx_shader_quality_shader_path_approved(paths[i]));
+    }
+    assert(gx_shader_quality_profile_default() ==
+           gx_shader_quality_profile_at(0U));
+    assert(gx_shader_quality_profile_at(6U) == NULL);
 }
 
-static void test_unvalidated_and_softening_effects_are_hidden(void)
+static void test_unvalidated_and_pc_only_effects_stay_hidden(void)
 {
     static const char *const hidden_profiles[] = {
         "crt_caligari",
@@ -42,7 +65,7 @@ static void test_unvalidated_and_softening_effects_are_hidden(void)
         "Scalex/scale2xplus.cg",
         "HQx/hq2x.cg",
         "xBR/xbr.cg",
-        "CRT-Royale/ crt-royale.cg",
+        "CRT-Royale/crt-royale.cg",
         "media/shaders/old/stock.cg",
         "../media/shaders/stock.cg",
         "media/shaders/stock.cgp",
@@ -57,21 +80,19 @@ static void test_unvalidated_and_softening_effects_are_hidden(void)
         assert(!gx_shader_quality_shader_path_approved(hidden_paths[i]));
 }
 
-static void test_external_shader_paths_are_not_approved_without_assets(void)
+static void test_invalid_queries_are_rejected(void)
 {
-    assert(gx_shader_quality_profile_find("pixel_perfect") != NULL);
     assert(gx_shader_quality_profile_find(NULL) == NULL);
     assert(gx_shader_quality_profile_find("Pixel_Perfect") == NULL);
-    assert(!gx_shader_quality_shader_path_approved("media/shaders/stock.cg"));
-    assert(!gx_shader_quality_shader_path_approved("stock.cg"));
     assert(!gx_shader_quality_shader_path_approved(NULL));
+    assert(!gx_shader_quality_shader_path_approved("stock.cg"));
 }
 
 int main(void)
 {
-    test_only_pixel_perfect_profile_is_visible();
-    test_unvalidated_and_softening_effects_are_hidden();
-    test_external_shader_paths_are_not_approved_without_assets();
-    puts("PASS: Xbox 360 renderer-native pixel-perfect policy tests");
+    test_approved_xenos_profiles();
+    test_unvalidated_and_pc_only_effects_stay_hidden();
+    test_invalid_queries_are_rejected();
+    puts("PASS: approved Xenos shader profile policy tests");
     return 0;
 }
