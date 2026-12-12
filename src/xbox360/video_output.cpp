@@ -29,7 +29,11 @@ void GxVideoOutput::initialize_shader_pipeline()
         &smas_bilinear_xenos_frag,
         &smas_crt_xenos_frag,
         &smas_crt_aperture_xenos_frag,
-        &smas_lcd_grid_xenos_frag
+        &smas_lcd_grid_xenos_frag,
+        &crt_lottes_xenos_frag,
+        &crt_aperture_xenos_frag,
+        &lcd_handheld_xenos_frag,
+        &sharp_bilinear_xenos_frag
     };
 
     NTSTATUS status = xsdk_shader_load(
@@ -384,21 +388,33 @@ bool GxVideoOutput::render_shader_pass(float framebuffer_width,
         SMAS_BILINEAR_XENOS_FRAG_SAMPLER_0_0,
         SMAS_CRT_XENOS_FRAG_SAMPLER_0_0,
         SMAS_CRT_APERTURE_XENOS_FRAG_SAMPLER_0_0,
-        SMAS_LCD_GRID_XENOS_FRAG_SAMPLER_0_0
+        SMAS_LCD_GRID_XENOS_FRAG_SAMPLER_0_0,
+        CRT_LOTTES_XENOS_FRAG_SAMPLER_0_0,
+        CRT_APERTURE_XENOS_FRAG_SAMPLER_0_0,
+        LCD_HANDHELD_XENOS_FRAG_SAMPLER_0_0,
+        SHARP_BILINEAR_XENOS_FRAG_SAMPLER_0_0
     };
     static const uint32_t push_registers[] = {
         SMAS_SHARP_BILINEAR_XENOS_FRAG_PUSH,
         SMAS_BILINEAR_XENOS_FRAG_PUSH,
         SMAS_CRT_XENOS_FRAG_PUSH,
         SMAS_CRT_APERTURE_XENOS_FRAG_PUSH,
-        SMAS_LCD_GRID_XENOS_FRAG_PUSH
+        SMAS_LCD_GRID_XENOS_FRAG_PUSH,
+        CRT_LOTTES_XENOS_FRAG_PUSH,
+        CRT_APERTURE_XENOS_FRAG_PUSH,
+        LCD_HANDHELD_XENOS_FRAG_PUSH,
+        SHARP_BILINEAR_XENOS_FRAG_PUSH
     };
     static const uint32_t push_register_counts[] = {
         SMAS_SHARP_BILINEAR_XENOS_FRAG_PUSH_REGISTERS,
         SMAS_BILINEAR_XENOS_FRAG_PUSH_REGISTERS,
         SMAS_CRT_XENOS_FRAG_PUSH_REGISTERS,
         SMAS_CRT_APERTURE_XENOS_FRAG_PUSH_REGISTERS,
-        SMAS_LCD_GRID_XENOS_FRAG_PUSH_REGISTERS
+        SMAS_LCD_GRID_XENOS_FRAG_PUSH_REGISTERS,
+        CRT_LOTTES_XENOS_FRAG_PUSH_REGISTERS,
+        CRT_APERTURE_XENOS_FRAG_PUSH_REGISTERS,
+        LCD_HANDHELD_XENOS_FRAG_PUSH_REGISTERS,
+        SHARP_BILINEAR_XENOS_FRAG_PUSH_REGISTERS
     };
 
     xsdk_built_shader_set_literals(built_pixel_shaders[shader_index]);
@@ -412,9 +428,11 @@ bool GxVideoOutput::render_shader_pass(float framebuffer_width,
     const float scanline_strength =
         shader_profile_ == GX_SHADER_PROFILE_CRT ? 0.58f :
         shader_profile_ == GX_SHADER_PROFILE_CRT_APERTURE ? 0.68f :
-        shader_profile_ == GX_SHADER_PROFILE_LCD_GRID ? 0.52f : 0.0f;
+        shader_profile_ == GX_SHADER_PROFILE_LCD_GRID ? 0.52f :
+        shader_profile_ == GX_SHADER_PROFILE_CRT_LOTTES ? 0.38f :
+        shader_profile_ == GX_SHADER_PROFILE_CRT_APERTURE_LITE ? 0.30f : 0.0f;
 
-    const float push[28] = {
+    float push[28] = {
         shader_x_, shader_y_, output_width, output_height,
         source_width, source_height,
         1.0f / static_cast<float>(MaxWidth),
@@ -426,6 +444,26 @@ bool GxVideoOutput::render_shader_pass(float framebuffer_width,
         0.0f, 0.0f, source_width, source_height,
         1.0f, 0.0f, 0.0f, 0.0f
     };
+
+    /* The four compact variants use one vec4: source size + effect controls. */
+    if (shader_index >= 5U) {
+        push[0] = source_width;
+        push[1] = source_height;
+        if (shader_profile_ == GX_SHADER_PROFILE_CRT_LOTTES) {
+            push[2] = scanline_strength;
+            push[3] = 0.025f;
+        } else if (shader_profile_ == GX_SHADER_PROFILE_CRT_APERTURE_LITE) {
+            push[2] = scanline_strength;
+            push[3] = 0.22f;
+        } else if (shader_profile_ == GX_SHADER_PROFILE_LCD_HANDHELD) {
+            push[2] = 0.24f;
+            push[3] = 0.0f;
+        } else {
+            push[2] = 0.72f;
+            push[3] = 0.0f;
+        }
+    }
+
     xsdk_gpu_set_pixel_constants(
         push_registers[shader_index], push,
         push_register_counts[shader_index]);
