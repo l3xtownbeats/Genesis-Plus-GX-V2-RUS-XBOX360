@@ -1,3 +1,8 @@
+#version 450
+#define FILTER 1
+#define COLOR 0
+#define CURVE 0
+
 // The game picture with its filters and colour settings (VideoParams): video_gles.cpp's kGameFS, written for xost,
 // included by each of shaders/game/*.frag, which say which variant they are:
 //   FILTER  0 Nearest, 1 Sharp Bilinear, 2 Bilinear, 3 CRT, 4 CRT with an aperture grille, 5 LCD Grid, 6 the
