@@ -1123,13 +1123,14 @@ static void shutdown_runtime()
         ImGui::DestroyContext();
         g_imgui_context_ready = false;
     }
-    if (g_video_ready) {
-        g_video.shutdown();
-        g_video_ready = false;
-    }
     if (g_present_ready) {
         xsdk_present_close();
         g_present_ready = false;
+    }
+    /* Drain presentation before freeing textures, vertex buffers and shader microcode. */
+    if (g_video_ready) {
+        g_video.shutdown();
+        g_video_ready = false;
     }
     if (g_gpu_ready) {
         xsdk_gpu_close();
