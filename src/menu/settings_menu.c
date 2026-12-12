@@ -7,6 +7,18 @@ static const char *const gx_aspect_labels[] = {
     "4:3 — Оригинал",
     "16:9 — Широкий экран"
 };
+static const char *const gx_shader_values[] = {
+    "pixel_perfect", "sharp_bilinear", "bilinear",
+    "crt", "crt_aperture", "lcd_grid"
+};
+static const char *const gx_shader_labels[] = {
+    "Pixel Perfect — исходные пиксели",
+    "Sharp Bilinear — РЕКОМЕНДУЕТСЯ",
+    "Bilinear — мягкое сглаживание",
+    "CRT — кинескоп",
+    "CRT Aperture — RGB-решётка",
+    "LCD Grid — портативный экран"
+};
 static const char *const gx_theme_values[] = { "noir", "midnight", "emerald" };
 static const char *const gx_theme_labels[] = {
     "NOIR / CHAMPAGNE", "MIDNIGHT / BLUE", "GRAPHITE / EMERALD"
@@ -50,11 +62,14 @@ static const gx_static_menu_item gx_display_items[] = {
 };
 
 static const gx_static_menu_item gx_graphics_items[] = {
-    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание изображения",
-      "ВЫКЛ — максимальная пиксельная чёткость (Point/Nearest). ВКЛ — оригинальное мягкое сглаживание при масштабировании (Linear/Bilinear).",
+    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание резервного режима",
+      "Влияет только на запасной вывод через ImGui, если выбранный Xenos-шейдер недоступен. Основной фильтр выбирается ниже.",
+      GX_SETTINGS_PAGE_ROOT },
+    { GX_SETTINGS_ITEM_CHOICE, "graphics.shader_profile", "Фильтр изображения",
+      "Выбор аппаратного Xenos-фильтра. Sharp Bilinear рекомендован для чёткого масштабирования пиксельной графики.",
       GX_SETTINGS_PAGE_ROOT },
     { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Качество изображения",
-      "Текущий режим фильтрации игрового кадра. Текст меню обрабатывается отдельно.",
+      "Активный режим обработки игрового кадра. Текст меню обрабатывается отдельно.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
@@ -411,14 +426,34 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
             return true;
         }
 
+        if (strcmp(source->id, "graphics.shader_profile") == 0) {
+            const gx_video_settings *video =
+                gx_host_ready(menu)
+                    ? gx_libretro_host_get_video_settings(menu->host)
+                    : NULL;
+            item->choice_values = gx_shader_values;
+            item->choice_labels = gx_shader_labels;
+            item->choice_count = GX_VIDEO_SHADER_PROFILE_COUNT;
+            item->value = video != NULL
+                ? (int)video->shader_profile
+                : GX_VIDEO_SHADER_SHARP_BILINEAR;
+            if (item->value < 0 ||
+                item->value >= GX_VIDEO_SHADER_PROFILE_COUNT)
+                item->value = GX_VIDEO_SHADER_SHARP_BILINEAR;
+            item->value_text = gx_shader_labels[item->value];
+            item->enabled = video != NULL;
+            return true;
+        }
+
         if (strcmp(source->id, "graphics.quality") == 0) {
             const gx_video_settings *video =
                 gx_host_ready(menu)
                     ? gx_libretro_host_get_video_settings(menu->host)
                     : NULL;
-            item->value_text = video != NULL && video->smoothing_enabled
-                ? "Оригинальное сглаживание (Linear/Bilinear)"
-                : "Максимальная чёткость (Point/Nearest)";
+            item->value_text = video != NULL &&
+                video->shader_profile < GX_VIDEO_SHADER_PROFILE_COUNT
+                ? gx_shader_labels[video->shader_profile]
+                : "Sharp Bilinear — рекомендованный режим";
             item->enabled = video != NULL;
             return true;
         }
@@ -622,6 +657,17 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
         }
     }
 
+    if (strcmp(item.id, "graphics.shader_profile") == 0) {
+        const int next = (item.value + (direction < 0
+            ? GX_VIDEO_SHADER_PROFILE_COUNT - 1
+            : 1)) % GX_VIDEO_SHADER_PROFILE_COUNT;
+        if (gx_libretro_host_set_video_shader_profile(
+                menu->host, (gx_video_shader_profile)next)) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_VALUE_CHANGED;
+        }
+    }
+
     if (strcmp(item.id, "menu.theme") == 0) {
         menu->host->ui_theme = (unsigned)((item.value + (direction < 0 ? 2 : 1)) % 3);
         gx_mark_changed(menu);
@@ -695,7 +741,9 @@ static gx_settings_menu_result gx_confirm_pending_action(gx_settings_menu *menu)
     if (action == GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS) {
         if (gx_libretro_host_set_video_aspect(
                 menu->host, GX_VIDEO_ASPECT_4_3) &&
-            gx_libretro_host_set_video_smoothing(menu->host, false)) {
+            gx_libretro_host_set_video_smoothing(menu->host, false) &&
+            gx_libretro_host_set_video_shader_profile(
+                menu->host, GX_VIDEO_SHADER_SHARP_BILINEAR)) {
             gx_mark_changed(menu);
             return GX_SETTINGS_MENU_ACTION_COMPLETED;
         }
