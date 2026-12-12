@@ -42,7 +42,9 @@ static void test_approved_xenos_profiles(void)
             assert(gx_shader_quality_shader_path_approved(paths[i]));
     }
     assert(gx_shader_quality_profile_default() ==
-           gx_shader_quality_profile_at(0U));
+           gx_shader_quality_profile_at(1U));
+    assert(strcmp(gx_shader_quality_profile_default()->id,
+                  "sharp_bilinear") == 0);
     assert(gx_shader_quality_profile_at(6U) == NULL);
 }
 
