@@ -740,7 +740,9 @@ static gx_settings_menu_result gx_confirm_pending_action(gx_settings_menu *menu)
     if (action == GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS) {
         if (gx_libretro_host_set_video_aspect(
                 menu->host, GX_VIDEO_ASPECT_4_3) &&
-            gx_libretro_host_set_video_smoothing(menu->host, false)) {
+            gx_libretro_host_set_video_smoothing(menu->host, false) &&
+            gx_libretro_host_set_video_shader_profile(
+                menu->host, GX_VIDEO_SHADER_SHARP_BILINEAR)) {
             gx_mark_changed(menu);
             return GX_SETTINGS_MENU_ACTION_COMPLETED;
         }
