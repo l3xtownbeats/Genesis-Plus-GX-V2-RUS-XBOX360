@@ -68,6 +68,50 @@ static const gx_shader_quality_profile gx_approved_profiles[] = {
         1U,
         0U,
         false
+    },
+    {
+        "crt_lottes",
+        "CRT Lottes — лёгкий CRT / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/crt_lottes_xenos.frag",
+        GX_SHADER_FILTER_CRT_LOTTES,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "crt_aperture_lite",
+        "CRT Aperture Lite — лёгкая RGB-маска / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/crt_aperture_xenos.frag",
+        GX_SHADER_FILTER_CRT_APERTURE_LITE,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "lcd_handheld",
+        "LCD Handheld — пиксельная сетка / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/lcd_handheld_xenos.frag",
+        GX_SHADER_FILTER_LCD_HANDHELD,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "sharp_bilinear_lite",
+        "Sharp Bilinear Lite — чёткое масштабирование / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/sharp_bilinear_xenos.frag",
+        GX_SHADER_FILTER_SHARP_BILINEAR_LITE,
+        true,
+        true,
+        1U,
+        0U,
+        false
     }
 };
 
