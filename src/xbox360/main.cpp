@@ -727,7 +727,7 @@ static void draw_game_library()
     }
     ImGui::Separator();
     ImGui::TextDisabled("A  ЗАПУСК   X  ИЗБРАННОЕ");
-    ImGui::TextDisabled("Y  СОРТИРОВКА   START / УДЕРЖИВАТЬ L3+R3  НАСТРОЙКИ");
+    ImGui::TextDisabled("Y  СОРТИРОВКА   START / L3+R3  НАСТРОЙКИ");
     ImGui::EndChild();
 }
 
