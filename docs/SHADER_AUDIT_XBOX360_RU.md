@@ -25,12 +25,12 @@
 
 ## Текущий статус
 
-- Пять выбранных фильтров добавлены в активный `xsdk_add_shaders()` list.
-- Неподходящие ранние wrapper-файлы с include-зависимостями удалены.
-- Слабые/устаревшие shader sources остаются вне активного build list.
-- `GxVideoOutput` пока использует ImGui Image; runtime shader execution ещё не подключён.
-- Профили не должны быть доступны в меню и не должны считаться рабочими до GPU-pass integration, pixel comparison и Xbox 360 hardware validation.
-- Текущий безопасный default — Pixel Perfect / Point.
+- Пять выбранных фильтров включены в активный `xsdk_add_shaders()` list.
+- `GxVideoOutput` загружает vertex/pixel containers через проверенные xSDK API и выполняет выбранный однопроходный shader draw в eDRAM до отрисовки ImGui overlays.
+- В меню настроек добавлен выбор Pixel Perfect, Sharp Bilinear, Bilinear, CRT, CRT Aperture и LCD Grid.
+- Pixel Perfect остаётся безопасным default и использует исходный Point/Nearest path.
+- Нативная компиляция текущего XEX и shader containers ещё должна завершиться успешно; затем требуются pixel comparison, FPS/frame-time и hardware validation на Xbox 360.
+- Two-slot multi-pass chain, LUT, HQx и xBRZ пока не реализованы и не рекламируются как доступные эффекты.
 
 ## Release gate
 
