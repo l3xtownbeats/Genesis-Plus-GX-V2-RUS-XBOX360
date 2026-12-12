@@ -92,6 +92,7 @@ add_executable(genesis_plus_gx_xbox360
 
     ../graphics/video_settings.c
     ../graphics/shader_quality_policy.c
+    ../graphics/shader_preset_manager.c
 
     ${GENESIS_LIBRETRO_COMMON_SOURCES})
 
