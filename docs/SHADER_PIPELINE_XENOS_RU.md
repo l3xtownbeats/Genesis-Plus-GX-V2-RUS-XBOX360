@@ -1,80 +1,48 @@
 # Двухслотовая цепочка шейдеров Xenos
 
-## Подтверждённые API
+## Подтверждённый shader compiler
 
-В xSDK доступны:
-- `xsdk_shader_load()` — загрузка Xenos shader container;
-- `xsdk_shader_link()` — связывание vertex/pixel shader;
-- `xsdk_gpu_set_shaders()` — установка пары;
-- `xsdk_gpu_set_texture()` — texture/sampler fetch;
-- `xsdk_gpu_set_target()` и `xsdk_gpu_resolve_texture()` — проход через eDRAM с resolve в texture;
-- `xsdk_xsc_compile()` — компиляция SPIR-V в Xenos container.
+xSDK использует цепочку GLSL → glslang → SPIR-V → xost → Xenos shader container. Сборка исходников выполняется через `xsdk_add_shaders()` и `tools/build_shaders.py`. В отличие от PC Slang runtime, результатом является нативный контейнер Xenos, загружаемый через `xsdk_shader_load()`.
 
-Текущий `GxVideoOutput` пока не использует эти API: он загружает кадр в кольцо из трёх текстур и показывает его через ImGui Image. Добавлены исходники `video_quad.vert`, `video_passthrough.frag`, `video_scanlines.frag` и `video_crt.frag` в `src/graphics/shaders/`; CMake запускает `xsdk_add_shaders()` для их компиляции в Xenos containers. Они пока не загружаются и не выполняются runtime-рендерером.
+## Отбор лучших исходников
 
-## Контракт пользовательских слотов
+Проанализирован native Xenos shader family проекта SMAS-Xbox-360: `src/platform/xenon/shaders/game.glsl`, его варианты `game_f*_c*_k*.frag` и их выбор в `video_xenon.cpp`.
 
-Порядок неизменен:
+В Genesis активный CMake allowlist ограничен пятью самостоятельными shader variants и neutral bypass:
 
-`Core frame → Shader 1 → Shader 2 → Display`
+- `smas_sharp_bilinear_xenos.frag` — Sharp Bilinear.
+- `smas_bilinear_xenos.frag` — Bilinear.
+- `smas_crt_xenos.frag` — CRT с beam/scanline reconstruction и compile-time curvature path.
+- `smas_crt_aperture_xenos.frag` — CRT Aperture Grille.
+- `smas_lcd_grid_xenos.frag` — LCD Grid.
+- `video_passthrough.frag` — нейтральный reference.
 
-- Каждый слот имеет собственный enable и собственный effect ID.
-- Выключенный слот пропускается без дополнительного GPU draw.
-- Если включён только Shader 2, он получает исходный core frame.
-- Если включены оба, Shader 2 получает результат Shader 1.
-- Отключение обоих возвращает исходный renderer-native вывод.
-- Point/Linear остаётся отдельной настройкой sampler, а не эффектом шейдера.
-- Состояние двух слотов хранится независимо от настроек фильтрации и темы меню.
+Каждый фильтр — отдельный файл с FILTER/CURVE compile-time defines. Это сохраняет главный урок исходника SMAS: один универсальный shader с ветвлением на все эффекты перегружает регистры Xenos и резко ухудшает throughput. Цветовая LUT SMAS выключена, потому что она требует отдельного CPU LUT builder и дополнительного texture binding, которых пока нет в Genesis frontend.
 
-## План GPU-прохода
+Упрощённые ранние CRT/scanline GLSL-файлы и первоначальные экспериментальные профили остаются вне активного CMake list. PC Slang пресеты (включая CRT Royale) не загружаются напрямую: они рассчитаны на другой shader runtime, могут использовать multi-pass, LUT и внешние маски. Их алгоритмы могут служить исследовательским ориентиром, но не являются готовыми Xenos assets.
 
-1. Core frame остаётся входной текстурой, принадлежащей текущему слоту видеокольца.
-2. Для активного Shader 1 создаётся fullscreen quad, устанавливаются его Xenos vertex/pixel containers и sampler, выполняется draw в eDRAM target, затем resolve в промежуточную texture.
-3. Для активного Shader 2 повторяется тот же путь, но источником становится результат предыдущего активного прохода.
-4. Финальная texture передаётся в UI как изображение в рассчитанном viewport.
-5. Если оба слота выключены, сохраняется нынешний прямой путь без resolve/draw overhead.
+## Текущая архитектура frontend
 
-Render target и выходные texture должны иметь согласованные размеры и tiled layout. Текстуры нельзя перезаписывать, пока fence предыдущего кадра не завершён. Shader containers и их таблицы должны жить не меньше загруженных `XsdkShader`; освобождение выполняется только после завершения GPU fence.
+Текущий `GxVideoOutput` загружает core frame в кольцо из трёх XSDK textures и рисует его через ImGui Image. Shader containers пока не загружаются в игровой кадр. Активный runtime profile остаётся Pixel Perfect / Point, а выбранные фильтры проходят только shader build integration до завершения GPU pipeline.
 
-## Ограничения реализации
+## План runtime-прохода
 
-- PC GLSL/Cg файл не является Xenos shader container и не загружается напрямую.
-- Shader container должен быть собран совместимым xost/XSC toolchain и проверен через `xsdk_shader_load()`.
-- Сначала собираются контейнеры из tracked GLSL-исходников: neutral passthrough, Scanlines и CRT.
-- Затем реализуется и проверяется один нейтральный textured pass с pixel-exact bypass.
-- После GPU-проверки подключаются Scanlines и CRT как опциональные профили; неподтверждённые эффекты остаются скрыты.
-- Не включать эффект в UI до проверки контейнера, sampler, vertex layout, constants, render-target resolve и fence lifetime.
-- Два прохода включаются только при измеренном бюджете frame time; текущий Point/Nearest baseline всегда остаётся доступен.
+1. Сохранить исходную core texture как входной кадр.
+2. Создать fullscreen quad с UV, vertex shader и выбранным pixel shader.
+3. Установить texture/sampler, vertex layout и push constants через xSDK API.
+4. Выполнить один pass в eDRAM render target и resolve в tiled texture.
+5. Если включён второй слот, передать результат первого прохода на вход второго.
+6. Вывести финальную texture в экранный viewport.
+7. Если оба слота выключены — использовать исходный ImGui Image path без дополнительного GPU draw.
 
-## Release gate
+Слот 2 должен получать исходный core frame, если слот 1 выключен. Отключение обоих слотов обязано восстанавливать исходное изображение без изменения цвета.
 
-1. Host-тесты модели двух слотов: bypass, slot 1 only, slot 2 only, оба слота, сохранение комбинации.
-2. XEX compile с `-Werror`.
-3. GPU probe: один textured pass, затем два chained pass.
-4. Сравнение bypass с прежним renderer-native изображением.
-5. Проверка 720p frame pacing, fence reuse и памяти на реальной Xbox 360.
-6. Длительная сессия со сменой ROM и открытием/закрытием меню.
+## Ограничения и release gate
 
-До прохождения этих проверок интерфейс не показывает фиктивные эффекты и не объявляет двухслотовую цепочку готовой.
+- Нельзя объявлять профиль runtime-ready только потому, что его GLSL вошёл в CMake.
+- Нужны успешная компиляция Xenos container, корректные sampler bindings/push constants, GPU textured-pass probe и pixel comparison.
+- Render target и output texture должны иметь совместимые размеры и tiled layout; чтение/перезапись ресурсов защищается GPU fences.
+- Проверить frame pacing, память и input latency на реальной Xbox 360.
+- До hardware validation пользовательское меню не должно показывать эти профили как уже работающие.
 
-
-## Библиотека эффектов: отбор качества
-
-В xSDK build включены только профили из списка ниже. Исходники старых `video_scanlines.frag` и `video_crt.frag` сохранены для истории/сравнения, но исключены из сборки и не должны появляться в пользовательском списке: их упрощённые маски и деформация уступают новым профилям.
-
-| Профиль | Назначение | Стоимость | Статус |
-|---|---|---:|---|
-| `sharp_bilinear_xenos.frag` | Чёткое масштабирование без грубого nearest | Низкая/средняя | Включён в shader build |
-| `crt_aperture_xenos.frag` | Scanlines + умеренная RGB aperture grille | Низкая | Включён в shader build |
-| `crt_lottes_xenos.frag` | CRT с beam weighting, curvature, scanlines, grille и vignette | Средняя | Включён в shader build |
-| `lcd_handheld_xenos.frag` | LCD subpixel/grid для портативных систем | Низкая | Включён в shader build |
-| `video_passthrough.frag` | Нейтральный reference/bypass | Минимальная | Включён в shader build |
-
-Это Xenos-ориентированные реализации по мотивам известных CRT/LCD алгоритмов, а не прямое копирование PC Slang-пресетов. CRT Royale, xBRZ и HQx не включаются как будто они уже работают: Royale слишком дорог для неподтверждённого multi-pass бюджета, а xBRZ/HQx требуют отдельной edge-aware логики/проверки и не заменяются простым CRT fragment shader.
-
-### Важное разделение статусов
-
-- **Включено в CMake shader build** означает, что исходник передан `xsdk_add_shaders()` для генерации Xenos containers.
-- Это **не означает**, что эффект уже загружается в runtime: текущий `GxVideoOutput` всё ещё рисует через ImGui Image и не имеет активного GPU post-processing pipeline.
-- Ни один профиль нельзя помечать как runtime-ready до успешного XSC build, загрузки контейнера через `xsdk_shader_load()`, textured-pass probe, pixel comparison и Xbox 360 frame-time проверки.
-- Самый безопасный bypass остаётся текущим ImGui path. До подтверждения GPU pipeline эффекты не должны автоматически включаться или менять изображение.
+Текущий default остаётся Pixel Perfect / Point.
