@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "imgui.h"
+#include "imgui.h"\n#include "genesis_plus_gx_xbox360_shaders.h"\n#include "xsdk/shader.h"
 #include "xsdk/gpu.h"
 
 GxVideoOutput::GxVideoOutput()
@@ -22,7 +22,7 @@ GxVideoOutput::~GxVideoOutput()
     shutdown();
 }
 
-bool GxVideoOutput::init()
+bool GxVideoOutput::init(unsigned output_width, unsigned output_height)
 {
     if (initialized_)
         return true;
@@ -174,11 +174,63 @@ bool GxVideoOutput::upload_pending()
         staging_,
         MaxWidth * sizeof(uint32_t));
 
-    slots_[selected].width = pending_width_;
+    xsdk_gpu_invalidate(\n        slots_[selected].texture.address, slots_[selected].texture.size_bytes);\n\n    slots_[selected].width = pending_width_;
     slots_[selected].height = pending_height_;
     slots_[selected].used = false;
     current_slot_ = selected;
     pending_ = false;
+    return true;
+}
+
+bool GxVideoOutput::render_sharp_bilinear(
+    const Slot &slot, float x, float y, float width, float height)
+{
+    if (!vertex_shader_loaded_ || !pixel_shader_loaded_ ||
+        !processed_texture_allocated_ || quad_vertices_ == nullptr)
+        return false;
+
+    if (shader_output_busy_) {
+        if (!xsdk_gpu_fence_done(shader_fence_))
+            return false;
+        shader_output_busy_ = false;
+    }
+
+    const float source_width = static_cast<float>(slot.width);
+    const float source_height = static_cast<float>(slot.height);
+    const float viewport_width = width;
+    const float viewport_height = height;
+    const float params[28] = {
+        0.0f, 0.0f, 1.0f, 1.0f,
+        source_width, source_height,
+        1.0f / static_cast<float>(MaxWidth),
+        1.0f / static_cast<float>(MaxHeight),
+        viewport_width, viewport_height,
+        1.0f / viewport_width, 1.0f / viewport_height,
+        0.0f, 0.0f, 0.0f, 0.0f,
+        1.0f, 1.0f, 1.0f, 1.0f,
+        0.0f, 0.0f, source_width, source_height,
+        1.0f, 0.0f, 0.0f, 0.0f
+    };
+
+    xsdk_gpu_set_target(output_width_, output_height_);
+    xsdk_gpu_set_viewport(x, y, width, height, 0.0f, 1.0f);
+    xsdk_gpu_set_scissor(
+        static_cast<uint32_t>(x), static_cast<uint32_t>(y),
+        static_cast<uint32_t>(width), static_cast<uint32_t>(height));
+    xsdk_gpu_set_shaders(&vertex_shader_, &sharp_bilinear_shader_);
+    xsdk_built_shader_set_literals(&video_quad_vert);
+    xsdk_built_shader_set_literals(&smas_sharp_bilinear_xenos_frag);
+    xsdk_gpu_set_pixel_constants(
+        SMAS_SHARP_BILINEAR_XENOS_PUSH, params,
+        SMAS_SHARP_BILINEAR_XENOS_PUSH_REGISTERS);
+    xsdk_gpu_set_texture(
+        SMAS_SHARP_BILINEAR_XENOS_SAMPLER_0_0,
+        &slot.texture, &sampler_state_);
+    xsdk_gpu_set_vertices(
+        0U, xsdk_gpu_address(quad_vertices_), 64U);
+    xsdk_gpu_draw(XSDK_PRIMITIVE_TRIANGLE_STRIP, 4U);
+    xsdk_gpu_resolve_texture(&processed_texture_, 0xFF000000U);
+    shader_output_used_ = true;
     return true;
 }
 
@@ -189,7 +241,6 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
         return;
 
     const Slot &slot = slots_[current_slot_];
-    const ImVec2 size(width, height);
     const ImVec2 uv0(0.0f, 0.0f);
     const ImVec2 uv1(
         static_cast<float>(slot.width) / static_cast<float>(MaxWidth),
@@ -201,8 +252,20 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
     const ImDrawCallback linear =
         ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear;
 
-    const ImDrawCallback selected_sampler =
-        smoothing_enabled ? linear : nearest;
+    if (smoothing_enabled && render_sharp_bilinear(slot, x, y, width, height)) {
+        if (linear != nullptr)
+            draw_list->AddCallback(linear, nullptr);
+        ImGui::SetCursorScreenPos(ImVec2(0.0f, 0.0f));
+        ImGui::Image(
+            static_cast<ImTextureID>(reinterpret_cast<intptr_t>(
+                &processed_texture_)),
+            ImVec2(static_cast<float>(output_width_),
+                   static_cast<float>(output_height_)),
+            ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f));
+        return;
+    }
+
+    const ImDrawCallback selected_sampler = smoothing_enabled ? linear : nearest;
     if (selected_sampler != nullptr)
         draw_list->AddCallback(selected_sampler, nullptr);
 
@@ -210,7 +273,7 @@ void GxVideoOutput::draw_game_image(float x, float y, float width, float height,
     ImGui::Image(
         static_cast<ImTextureID>(reinterpret_cast<intptr_t>(
             const_cast<XsdkTexture *>(&slot.texture))),
-        size,
+        ImVec2(width, height),
         uv0,
         uv1);
 
