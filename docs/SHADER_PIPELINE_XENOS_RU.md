@@ -56,3 +56,25 @@ Render target и выходные texture должны иметь согласо
 6. Длительная сессия со сменой ROM и открытием/закрытием меню.
 
 До прохождения этих проверок интерфейс не показывает фиктивные эффекты и не объявляет двухслотовую цепочку готовой.
+
+
+## Библиотека эффектов: отбор качества
+
+В xSDK build включены только профили из списка ниже. Исходники старых `video_scanlines.frag` и `video_crt.frag` сохранены для истории/сравнения, но исключены из сборки и не должны появляться в пользовательском списке: их упрощённые маски и деформация уступают новым профилям.
+
+| Профиль | Назначение | Стоимость | Статус |
+|---|---|---:|---|
+| `sharp_bilinear_xenos.frag` | Чёткое масштабирование без грубого nearest | Низкая/средняя | Включён в shader build |
+| `crt_aperture_xenos.frag` | Scanlines + умеренная RGB aperture grille | Низкая | Включён в shader build |
+| `crt_lottes_xenos.frag` | CRT с beam weighting, curvature, scanlines, grille и vignette | Средняя | Включён в shader build |
+| `lcd_handheld_xenos.frag` | LCD subpixel/grid для портативных систем | Низкая | Включён в shader build |
+| `video_passthrough.frag` | Нейтральный reference/bypass | Минимальная | Включён в shader build |
+
+Это Xenos-ориентированные реализации по мотивам известных CRT/LCD алгоритмов, а не прямое копирование PC Slang-пресетов. CRT Royale, xBRZ и HQx не включаются как будто они уже работают: Royale слишком дорог для неподтверждённого multi-pass бюджета, а xBRZ/HQx требуют отдельной edge-aware логики/проверки и не заменяются простым CRT fragment shader.
+
+### Важное разделение статусов
+
+- **Включено в CMake shader build** означает, что исходник передан `xsdk_add_shaders()` для генерации Xenos containers.
+- Это **не означает**, что эффект уже загружается в runtime: текущий `GxVideoOutput` всё ещё рисует через ImGui Image и не имеет активного GPU post-processing pipeline.
+- Ни один профиль нельзя помечать как runtime-ready до успешного XSC build, загрузки контейнера через `xsdk_shader_load()`, textured-pass probe, pixel comparison и Xbox 360 frame-time проверки.
+- Самый безопасный bypass остаётся текущим ImGui path. До подтверждения GPU pipeline эффекты не должны автоматически включаться или менять изображение.
