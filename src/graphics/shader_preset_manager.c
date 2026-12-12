@@ -114,6 +114,8 @@ gx_shader_pipeline_result gx_shader_preset_validate(
             !shader->hardware_validated)
             return GX_SHADER_PIPELINE_NOT_HARDWARE_VALIDATED;
 
+        if (shader->lut_count > limits->max_luts - total_luts)
+            return GX_SHADER_PIPELINE_LUT_BUDGET_EXCEEDED;
         total_luts += shader->lut_count;
         needs_intermediate_target = needs_intermediate_target ||
                                     shader->requires_intermediate_target;
