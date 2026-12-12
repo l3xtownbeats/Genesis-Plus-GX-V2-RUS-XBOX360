@@ -14,10 +14,12 @@
 void GxVideoOutput::initialize_shader_pipeline()
 {
     static const XsdkVertexElement layout[] = {
-        { .usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT2,
-          .stream = 0U, .offset_bytes = 0U },
-        { .usage = XSDK_USAGE_TEXCOORD, .usage_index = 0U,
-          .format = XSDK_VERTEX_FLOAT2, .stream = 0U, .offset_bytes = 8U }
+        { XSDK_USAGE_POSITION, 0U, XSDK_VERTEX_FLOAT2, 0U, 0U,
+          { XSDK_COMPONENT_OWN, XSDK_COMPONENT_OWN,
+            XSDK_COMPONENT_OWN, XSDK_COMPONENT_OWN }, false },
+        { XSDK_USAGE_TEXCOORD, 0U, XSDK_VERTEX_FLOAT2, 0U, 8U,
+          { XSDK_COMPONENT_OWN, XSDK_COMPONENT_OWN,
+            XSDK_COMPONENT_OWN, XSDK_COMPONENT_OWN }, false }
     };
     static const uint32_t stream_strides[] = { 16U };
     static const float quad[] = {
