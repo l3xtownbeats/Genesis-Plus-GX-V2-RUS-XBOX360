@@ -11,6 +11,7 @@ static void test_default_settings_are_original_and_crisp(void)
     gx_video_settings_init(&settings);
     assert(settings.aspect == GX_VIDEO_ASPECT_4_3);
     assert(!settings.smoothing_enabled);
+    assert(settings.shader_profile == GX_VIDEO_SHADER_SHARP_BILINEAR);
     assert(gx_video_settings_get_sampler_filter(&settings) ==
            GX_VIDEO_SAMPLER_POINT);
     assert(strcmp(gx_video_settings_aspect_label(settings.aspect),
@@ -76,6 +77,9 @@ static void test_smoothing_switch_maps_to_native_sampler(void)
 
     assert(gx_video_settings_set_smoothing(&settings, false));
     assert(!settings.smoothing_enabled);
+    assert(gx_video_settings_set_shader_profile(
+        &settings, GX_VIDEO_SHADER_CRT_APERTURE));
+    assert(settings.shader_profile == GX_VIDEO_SHADER_CRT_APERTURE);
     assert(gx_video_settings_get_sampler_filter(&settings) ==
            GX_VIDEO_SAMPLER_POINT);
     assert(strstr(gx_video_settings_filter_label(false), "ВЫКЛ") != NULL);
@@ -94,6 +98,10 @@ static void test_invalid_inputs_are_rejected(void)
     assert(!gx_video_settings_compute_viewport(
         &settings, 1280U, 720U, NULL));
     assert(!gx_video_settings_set_smoothing(NULL, true));
+    assert(!gx_video_settings_set_shader_profile(
+        &settings, (gx_video_shader_profile)99));
+    assert(!gx_video_settings_set_shader_profile(NULL,
+        GX_VIDEO_SHADER_SHARP_BILINEAR));
     assert(gx_video_settings_get_sampler_filter(NULL) ==
            GX_VIDEO_SAMPLER_POINT);
 }
