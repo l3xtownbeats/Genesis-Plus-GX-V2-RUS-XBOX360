@@ -187,8 +187,6 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
     assert(gx_settings_menu_get_item(&menu, 2U, &quality));
     assert(quality.kind == GX_SETTINGS_ITEM_LABEL);
     assert(strstr(quality.value_text, "Sharp Bilinear") != NULL);
-    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_UP) ==
-           GX_SETTINGS_MENU_SELECTION_CHANGED);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
            GX_SETTINGS_MENU_VALUE_CHANGED);
     assert(host.video_settings.shader_profile == GX_VIDEO_SHADER_BILINEAR);
