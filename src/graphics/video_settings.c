@@ -30,6 +30,7 @@ void gx_video_settings_init(gx_video_settings *settings)
 
     settings->aspect = GX_VIDEO_ASPECT_4_3;
     settings->smoothing_enabled = false;
+    settings->shader_profile = GX_VIDEO_SHADER_SHARP_BILINEAR;
 }
 
 bool gx_video_settings_set_aspect(gx_video_settings *settings,
@@ -53,6 +54,17 @@ bool gx_video_settings_set_smoothing(gx_video_settings *settings,
         return false;
 
     settings->smoothing_enabled = enabled;
+    return true;
+}
+
+bool gx_video_settings_set_shader_profile(
+    gx_video_settings *settings, gx_video_shader_profile profile)
+{
+    if (settings == NULL || profile < GX_VIDEO_SHADER_PIXEL_PERFECT ||
+        profile >= GX_VIDEO_SHADER_PROFILE_COUNT)
+        return false;
+
+    settings->shader_profile = profile;
     return true;
 }
 
