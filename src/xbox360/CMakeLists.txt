@@ -136,7 +136,7 @@ target_link_libraries(genesis_plus_gx_xbox360 PRIVATE
     genesis_plus_gx_core)
 
 # Compile the bundled GLSL into native Xenos containers at build time.
-# Runtime activation is intentionally gated on the renderer's GPU-pass integration.
+# The native Xenos GPU pass loads these containers and draws the selected profile before ImGui.
 xsdk_add_shaders(genesis_plus_gx_xbox360
     ../graphics/shaders/video_quad.vert
     ../graphics/shaders/video_passthrough.frag
