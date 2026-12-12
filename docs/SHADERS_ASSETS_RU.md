@@ -14,7 +14,7 @@
 |---|---|---|
 | `smas_sharp_bilinear_xenos.frag` | Sharp Bilinear — чёткие границы пикселей с более мягким переходом при нецелом масштабе | **Выбран** |
 | `smas_bilinear_xenos.frag` | Bilinear — мягкое масштабирование без CRT-эффектов | **Выбран** |
-| `smas_crt_xenos.frag` | CRT — beam/scanline reconstruction, регулируемая кривизна экрана | **Выбран** |
+| `smas_crt_xenos.frag` | CRT — beam/scanline reconstruction с низкой нагрузкой на Xenos | **Выбран** |
 | `smas_crt_aperture_xenos.frag` | CRT Aperture Grille — CRT плюс RGB aperture mask | **Выбран как наиболее эффектный CRT** |
 | `smas_lcd_grid_xenos.frag` | LCD Grid — пиксельная сетка LCD/handheld | **Выбран** |
 | `video_passthrough.frag` | Нейтральный bypass/reference | **Выбран для проверки идентичности** |
