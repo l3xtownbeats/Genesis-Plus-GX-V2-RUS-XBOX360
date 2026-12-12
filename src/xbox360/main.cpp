@@ -495,14 +495,16 @@ static void process_launcher_input()
     /* START and the L3+R3 chord open settings on the initial press.
      * The latch prevents repeat toggles until both stick clicks are released.
      * SELECT/START remain untouched while a ROM is running. */
-    if ((pressed & INPUT_GAMEPAD_START) != 0U)
+    const bool start_pressed = (pressed & INPUT_GAMEPAD_START) != 0U;
+    if (start_pressed)
         toggle_launcher_settings();
 
     const uint16_t stick_clicks = INPUT_GAMEPAD_LEFT_THUMB |
                                   INPUT_GAMEPAD_RIGHT_THUMB;
     const bool chord_down = (buttons & stick_clicks) == stick_clicks;
     if (chord_down && !g_settings_chord_latched) {
-        toggle_launcher_settings();
+        if (!start_pressed)
+            toggle_launcher_settings();
         g_settings_chord_latched = true;
     } else if (!chord_down) {
         g_settings_chord_latched = false;
