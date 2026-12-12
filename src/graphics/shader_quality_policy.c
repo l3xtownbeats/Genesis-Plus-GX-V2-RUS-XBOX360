@@ -13,6 +13,105 @@ static const gx_shader_quality_profile gx_approved_profiles[] = {
         0U,
         0U,
         false
+    },
+    {
+        "sharp_bilinear",
+        "Sharp Bilinear — чёткое масштабирование",
+        "src/graphics/shaders/smas_sharp_bilinear_xenos.frag",
+        GX_SHADER_FILTER_SHARP_BILINEAR,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "bilinear",
+        "Bilinear — мягкое сглаживание",
+        "src/graphics/shaders/smas_bilinear_xenos.frag",
+        GX_SHADER_FILTER_BILINEAR,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "crt",
+        "CRT — кинескоп и скан-линии",
+        "src/graphics/shaders/smas_crt_xenos.frag",
+        GX_SHADER_FILTER_CRT,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "crt_aperture",
+        "CRT Aperture — RGB-решётка",
+        "src/graphics/shaders/smas_crt_aperture_xenos.frag",
+        GX_SHADER_FILTER_CRT_APERTURE,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "lcd_grid",
+        "LCD Grid — портативный экран",
+        "src/graphics/shaders/smas_lcd_grid_xenos.frag",
+        GX_SHADER_FILTER_LCD_GRID,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "crt_lottes",
+        "CRT Lottes — лёгкий CRT / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/crt_lottes_xenos.frag",
+        GX_SHADER_FILTER_CRT_LOTTES,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "crt_aperture_lite",
+        "CRT Aperture Lite — лёгкая RGB-маска / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/crt_aperture_xenos.frag",
+        GX_SHADER_FILTER_CRT_APERTURE_LITE,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "lcd_handheld",
+        "LCD Handheld — пиксельная сетка / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/lcd_handheld_xenos.frag",
+        GX_SHADER_FILTER_LCD_HANDHELD,
+        true,
+        true,
+        1U,
+        0U,
+        false
+    },
+    {
+        "sharp_bilinear_lite",
+        "Sharp Bilinear Lite — чёткое масштабирование / ЭКСПЕРИМЕНТАЛЬНЫЙ",
+        "src/graphics/shaders/sharp_bilinear_xenos.frag",
+        GX_SHADER_FILTER_SHARP_BILINEAR_LITE,
+        true,
+        true,
+        1U,
+        0U,
+        false
     }
 };
 
@@ -31,7 +130,7 @@ const gx_shader_quality_profile *gx_shader_quality_profile_at(size_t index)
 
 const gx_shader_quality_profile *gx_shader_quality_profile_default(void)
 {
-    return &gx_approved_profiles[0];
+    return &gx_approved_profiles[1];
 }
 
 const gx_shader_quality_profile *gx_shader_quality_profile_find(

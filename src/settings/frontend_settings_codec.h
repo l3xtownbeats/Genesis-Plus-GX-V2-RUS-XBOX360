@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 enum {
-    GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT = 5,
+    GX_FRONTEND_SETTINGS_BASE_PAIR_COUNT = 6,
     GX_FRONTEND_SETTINGS_CORE_KEY_PREFIX_BYTES = 5
 };
 
@@ -27,7 +27,7 @@ typedef struct gx_frontend_settings_codec_report {
  *
  * The caller owns every workspace buffer. Core option overrides are written
  * into core_workspace; prefixed config keys are written into core_key_storage.
- * base_values stores the three frontend values. No heap allocation or static
+ * base_values stores the six frontend values. No heap allocation or static
  * mutable storage is used.
  *
  * The resulting pairs can be passed directly to gx_config_store_save().

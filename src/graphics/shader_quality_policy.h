@@ -9,7 +9,16 @@ extern "C" {
 #endif
 
 typedef enum gx_shader_filter {
-    GX_SHADER_FILTER_NEAREST = 0
+    GX_SHADER_FILTER_NEAREST = 0,
+    GX_SHADER_FILTER_SHARP_BILINEAR,
+    GX_SHADER_FILTER_BILINEAR,
+    GX_SHADER_FILTER_CRT,
+    GX_SHADER_FILTER_CRT_APERTURE,
+    GX_SHADER_FILTER_LCD_GRID,
+    GX_SHADER_FILTER_CRT_LOTTES,
+    GX_SHADER_FILTER_CRT_APERTURE_LITE,
+    GX_SHADER_FILTER_LCD_HANDHELD,
+    GX_SHADER_FILTER_SHARP_BILINEAR_LITE
 } gx_shader_filter;
 
 typedef struct gx_shader_quality_profile {
@@ -27,11 +36,10 @@ typedef struct gx_shader_quality_profile {
 /*
  * Strict allowlist for Xbox 360 renderer-quality profiles.
  *
- * The current build exposes a renderer-native Pixel Perfect profile:
- * Point/Nearest sampling, zero external shader passes, zero LUTs and no FBO.
- * No external shader asset is approved because this branch does not package
- * a shader runtime or a verified Xenos-compatible shader file. Keep unknown
- * or untested effects hidden until the runtime and assets are actually added.
+ * Pixel Perfect remains the safe default. Five native Xenos shader variants
+ * are approved for the single-pass runtime: Sharp Bilinear, Bilinear, CRT,
+ * CRT Aperture Grille and LCD Grid. Hardware performance validation remains
+ * a separate release gate; no multi-pass or PC-only preset is approved.
  */
 size_t gx_shader_quality_profile_count(void);
 const gx_shader_quality_profile *gx_shader_quality_profile_at(size_t index);
