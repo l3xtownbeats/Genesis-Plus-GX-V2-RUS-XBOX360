@@ -983,6 +983,39 @@ static void draw_settings()
     }
 
     ImGui::Separator();
+    ImGui::TextColored(ImVec4(0.82f, 0.69f, 0.43f, 1.0f),
+                       "КАЧЕСТВО ИЗОБРАЖЕНИЯ / XENOS");
+    if (g_video.shader_runtime_ready()) {
+        static const char *const shader_names[] = {
+            "Pixel Perfect — оригинальная чёткость",
+            "Sharp Bilinear — чёткое масштабирование",
+            "Bilinear — мягкое сглаживание",
+            "CRT — кинескоп и скан-линии",
+            "CRT Aperture — RGB-решётка",
+            "LCD Grid — экран портативной консоли"
+        };
+        int selected_shader = static_cast<int>(g_video.shader_profile());
+        if (ImGui::Combo("Фильтр", &selected_shader, shader_names,
+                         static_cast<int>(sizeof(shader_names) / sizeof(shader_names[0])))) {
+            if (selected_shader >= 0 &&
+                selected_shader < static_cast<int>(GX_SHADER_PROFILE_COUNT)) {
+                (void)g_video.set_shader_profile(
+                    static_cast<GxShaderProfile>(selected_shader));
+                g_settings_saved_notice = false;
+            }
+        }
+        ImGui::TextWrapped(
+            "Sharp Bilinear — основной режим для чёткой пиксельной графики. "
+            "CRT Aperture — наиболее выразительная имитация ЭЛТ. "
+            "Фильтр применяется к игровому кадру до отрисовки интерфейса.");
+        ImGui::TextDisabled(
+            "Выбор фильтра действует до завершения текущего сеанса.");
+    } else {
+        ImGui::TextDisabled(
+            "Xenos shader pipeline не инициализирован; используется исходный Pixel Perfect.");
+    }
+
+    ImGui::Separator();
     if (gx_settings_menu_confirmation_pending(&g_settings_menu)) {
         ImGui::TextColored(ImVec4(0.95f, 0.72f, 0.35f, 1.0f),
                            "%s",
@@ -1193,6 +1226,10 @@ int main()
         if (NT_SUCCESS(xsdk_present_begin(&backbuffer, 100U)) &&
             backbuffer != 0U) {
             xsdk_gpu_set_target(g_width, g_height);
+            if (gx_libretro_host_is_loaded(&g_host))
+                (void)g_video.render_shader_pass(
+                    static_cast<float>(g_width),
+                    static_cast<float>(g_height));
             ImGui_ImplXsdk_RenderDrawData(ImGui::GetDrawData());
             xsdk_gpu_resolve(backbuffer, g_width, g_height, 0xFF080B12U);
             xsdk_present_end();
