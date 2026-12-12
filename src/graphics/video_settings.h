@@ -18,9 +18,20 @@ typedef enum gx_video_sampler_filter {
     GX_VIDEO_SAMPLER_LINEAR = 1
 } gx_video_sampler_filter;
 
+typedef enum gx_video_shader_profile {
+    GX_VIDEO_SHADER_PIXEL_PERFECT = 0,
+    GX_VIDEO_SHADER_SHARP_BILINEAR,
+    GX_VIDEO_SHADER_BILINEAR,
+    GX_VIDEO_SHADER_CRT,
+    GX_VIDEO_SHADER_CRT_APERTURE,
+    GX_VIDEO_SHADER_LCD_GRID,
+    GX_VIDEO_SHADER_PROFILE_COUNT
+} gx_video_shader_profile;
+
 typedef struct gx_video_settings {
     gx_video_aspect_mode aspect;
     bool smoothing_enabled;
+    gx_video_shader_profile shader_profile;
 } gx_video_settings;
 
 typedef struct gx_video_viewport {
@@ -37,6 +48,8 @@ bool gx_video_settings_set_aspect(gx_video_settings *settings,
                                   gx_video_aspect_mode aspect);
 bool gx_video_settings_set_smoothing(gx_video_settings *settings,
                                      bool enabled);
+bool gx_video_settings_set_shader_profile(
+    gx_video_settings *settings, gx_video_shader_profile profile);
 
 gx_video_sampler_filter gx_video_settings_get_sampler_filter(
     const gx_video_settings *settings);
