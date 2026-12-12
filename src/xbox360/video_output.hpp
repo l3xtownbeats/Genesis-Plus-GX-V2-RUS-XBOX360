@@ -31,7 +31,7 @@ public:
     /* Uploads a pending CPU copy into a texture whose previous GPU fence is done. */
     bool upload_pending();
 
-    /* Draw with the selected Point or Linear sampler. */
+    /* Apply the Xenos Sharp Bilinear pass when smoothing is enabled. */
     void draw_game_image(float x, float y, float width, float height,
                          bool smoothing_enabled);
 
@@ -57,14 +57,31 @@ private:
                             unsigned width,
                             enum retro_pixel_format format);
 
-    bool render_sharp_bilinear(const Slot &slot, float x, float y, float width, float height);\n\n    Slot slots_[BufferCount];
+    bool render_sharp_bilinear(const Slot &slot, float x, float y,
+                               float width, float height);
+
+    Slot slots_[BufferCount];
     uint32_t staging_[MaxWidth * MaxHeight];
     unsigned current_slot_;
     unsigned pending_width_;
     unsigned pending_height_;
     enum retro_pixel_format pending_format_;
     bool pending_;
-    bool initialized_;\n    XsdkTexture processed_texture_;\n    XsdkShader vertex_shader_;\n    XsdkShader sharp_bilinear_shader_;\n    XsdkSamplerState sampler_state_;\n    volatile uint32_t *quad_vertices_;\n    uint32_t output_width_;\n    uint32_t output_height_;\n    uint32_t shader_fence_;\n    bool processed_texture_allocated_;\n    bool vertex_shader_loaded_;\n    bool pixel_shader_loaded_;\n    bool shader_output_busy_;\n    bool shader_output_used_;
+    bool initialized_;
+
+    XsdkTexture processed_texture_;
+    XsdkShader vertex_shader_;
+    XsdkShader sharp_bilinear_shader_;
+    XsdkSamplerState sampler_state_;
+    volatile uint32_t *quad_vertices_;
+    uint32_t output_width_;
+    uint32_t output_height_;
+    uint32_t shader_fence_;
+    bool processed_texture_allocated_;
+    bool vertex_shader_loaded_;
+    bool pixel_shader_loaded_;
+    bool shader_output_busy_;
+    bool shader_output_used_;
 };
 
 #endif
