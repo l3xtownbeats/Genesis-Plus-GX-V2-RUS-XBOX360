@@ -12,6 +12,16 @@
 
 struct ImVec2;
 
+enum GxShaderProfile : unsigned {
+    GX_SHADER_PROFILE_PIXEL_PERFECT = 0U,
+    GX_SHADER_PROFILE_SHARP_BILINEAR,
+    GX_SHADER_PROFILE_BILINEAR,
+    GX_SHADER_PROFILE_CRT,
+    GX_SHADER_PROFILE_CRT_APERTURE,
+    GX_SHADER_PROFILE_LCD_GRID,
+    GX_SHADER_PROFILE_COUNT
+};
+
 class GxVideoOutput {
 public:
     static constexpr unsigned MaxWidth = 640U;
@@ -21,7 +31,7 @@ public:
     GxVideoOutput();
     ~GxVideoOutput();
 
-    bool init(unsigned output_width, unsigned output_height);
+    bool init();
     void shutdown();
 
     /* Called synchronously from retro_video_refresh_t; never touches the GPU. */
@@ -31,9 +41,16 @@ public:
     /* Uploads a pending CPU copy into a texture whose previous GPU fence is done. */
     bool upload_pending();
 
-    /* Apply the Xenos Sharp Bilinear pass when smoothing is enabled. */
+    /* Draw with the selected Point or Linear sampler, or queue a native Xenos shader quad. */
     void draw_game_image(float x, float y, float width, float height,
                          bool smoothing_enabled);
+
+    /* Draw the queued native shader pass into the currently bound eDRAM target. */
+    bool render_shader_pass(float framebuffer_width, float framebuffer_height);
+
+    bool set_shader_profile(GxShaderProfile profile);
+    GxShaderProfile shader_profile() const;
+    bool shader_runtime_ready() const;
 
     /* Call after the frame's draw commands have been submitted. */
     void mark_current_texture_used();
@@ -56,9 +73,8 @@ private:
                             const void *source,
                             unsigned width,
                             enum retro_pixel_format format);
-
-    bool render_sharp_bilinear(const Slot &slot, float x, float y,
-                               float width, float height);
+    void initialize_shader_pipeline();
+    void release_shader_pipeline();
 
     Slot slots_[BufferCount];
     uint32_t staging_[MaxWidth * MaxHeight];
@@ -69,19 +85,19 @@ private:
     bool pending_;
     bool initialized_;
 
-    XsdkTexture processed_texture_;
     XsdkShader vertex_shader_;
-    XsdkShader sharp_bilinear_shader_;
-    XsdkSamplerState sampler_state_;
-    volatile uint32_t *quad_vertices_;
-    uint32_t output_width_;
-    uint32_t output_height_;
-    uint32_t shader_fence_;
-    bool processed_texture_allocated_;
+    XsdkShader pixel_shaders_[GX_SHADER_PROFILE_COUNT - 1U];
     bool vertex_shader_loaded_;
-    bool pixel_shader_loaded_;
-    bool shader_output_busy_;
-    bool shader_output_used_;
+    bool pixel_shader_loaded_[GX_SHADER_PROFILE_COUNT - 1U];
+    volatile uint32_t *quad_vertices_;
+    XsdkSamplerState linear_sampler_;
+    GxShaderProfile shader_profile_;
+    bool shader_runtime_ready_;
+    bool shader_draw_pending_;
+    float shader_x_;
+    float shader_y_;
+    float shader_width_;
+    float shader_height_;
 };
 
 #endif
