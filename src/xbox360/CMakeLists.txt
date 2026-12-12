@@ -92,6 +92,7 @@ add_executable(genesis_plus_gx_xbox360
 
     ../graphics/video_settings.c
     ../graphics/shader_quality_policy.c
+    ../graphics/shader_preset_manager.c
 
     ${GENESIS_LIBRETRO_COMMON_SOURCES})
 
@@ -134,6 +135,17 @@ target_compile_options(genesis_plus_gx_xbox360 PRIVATE
 target_link_libraries(genesis_plus_gx_xbox360 PRIVATE
     genesis_imgui
     genesis_plus_gx_core)
+
+# Compile the bundled GLSL into native Xenos containers at build time.
+# The native Xenos GPU pass loads these containers and draws the selected profile before ImGui.
+xsdk_add_shaders(genesis_plus_gx_xbox360
+    ../graphics/shaders/video_quad.vert
+    ../graphics/shaders/video_passthrough.frag
+    ../graphics/shaders/smas_sharp_bilinear_xenos.frag
+    ../graphics/shaders/smas_bilinear_xenos.frag
+    ../graphics/shaders/smas_crt_xenos.frag
+    ../graphics/shaders/smas_crt_aperture_xenos.frag
+    ../graphics/shaders/smas_lcd_grid_xenos.frag)
 
 xsdk_add_xex(genesis_plus_gx_xbox360
     TITLE_ID 0x47504758
