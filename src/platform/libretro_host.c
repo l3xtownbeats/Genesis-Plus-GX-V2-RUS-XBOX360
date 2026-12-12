@@ -352,6 +352,16 @@ bool gx_libretro_host_set_video_smoothing(gx_libretro_host *host,
     return gx_video_settings_set_smoothing(&host->video_settings, enabled);
 }
 
+bool gx_libretro_host_set_video_shader_profile(
+    gx_libretro_host *host, gx_video_shader_profile profile)
+{
+    if (host == NULL || !host->initialized)
+        return false;
+
+    return gx_video_settings_set_shader_profile(
+        &host->video_settings, profile);
+}
+
 unsigned gx_libretro_host_get_stick_deadzone(const gx_libretro_host *host)
 {
     return host != NULL && host->initialized
