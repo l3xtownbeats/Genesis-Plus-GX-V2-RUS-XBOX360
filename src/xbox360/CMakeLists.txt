@@ -140,10 +140,11 @@ target_link_libraries(genesis_plus_gx_xbox360 PRIVATE
 xsdk_add_shaders(genesis_plus_gx_xbox360
     ../graphics/shaders/video_quad.vert
     ../graphics/shaders/video_passthrough.frag
-    ../graphics/shaders/crt_lottes_xenos.frag
-    ../graphics/shaders/crt_aperture_xenos.frag
-    ../graphics/shaders/lcd_handheld_xenos.frag
-    ../graphics/shaders/sharp_bilinear_xenos.frag)
+    ../graphics/shaders/smas_sharp_bilinear_xenos.frag
+    ../graphics/shaders/smas_bilinear_xenos.frag
+    ../graphics/shaders/smas_crt_xenos.frag
+    ../graphics/shaders/smas_crt_aperture_xenos.frag
+    ../graphics/shaders/smas_lcd_grid_xenos.frag)
 
 xsdk_add_xex(genesis_plus_gx_xbox360
     TITLE_ID 0x47504758
