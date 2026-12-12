@@ -240,6 +240,7 @@ bool gx_settings_menu_show(gx_settings_menu *menu)
     menu->depth = 1U;
     menu->pages[0] = GX_SETTINGS_PAGE_ROOT;
     menu->selections[0] = 0U;
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
     return true;
 }
 
