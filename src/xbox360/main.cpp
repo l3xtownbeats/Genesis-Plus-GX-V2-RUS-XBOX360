@@ -231,7 +231,33 @@ static void apply_menu_style()
         style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.40f, 0.78f, 0.57f, 1.0f);
         style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.56f, 0.88f, 0.68f, 1.0f);
         style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.40f, 0.78f, 0.57f, 0.95f);
-    }
+    }    }
+
+    /* FESTIVE WINTER SHELL: midnight blue, evergreen, cranberry and champagne. */
+    style.WindowRounding = 12.0f;
+    style.ChildRounding = 9.0f;
+    style.FrameRounding = 7.0f;
+    style.PopupRounding = 9.0f;
+    style.WindowBorderSize = 1.0f;
+    style.Colors[ImGuiCol_Text] = ImVec4(0.94f, 0.96f, 0.98f, 1.0f);
+    style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.57f, 0.66f, 0.74f, 1.0f);
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.025f, 0.055f, 0.105f, 0.985f);
+    style.Colors[ImGuiCol_ChildBg] = ImVec4(0.035f, 0.085f, 0.115f, 0.96f);
+    style.Colors[ImGuiCol_PopupBg] = ImVec4(0.035f, 0.065f, 0.115f, 0.99f);
+    style.Colors[ImGuiCol_Border] = ImVec4(0.72f, 0.59f, 0.32f, 0.58f);
+    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.065f, 0.12f, 0.17f, 1.0f);
+    style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.22f, 0.23f, 1.0f);
+    style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.16f, 0.25f, 0.23f, 1.0f);
+    style.Colors[ImGuiCol_Button] = ImVec4(0.34f, 0.085f, 0.13f, 0.96f);
+    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.12f, 0.34f, 0.25f, 1.0f);
+    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.18f, 0.43f, 0.31f, 1.0f);
+    style.Colors[ImGuiCol_Header] = ImVec4(0.12f, 0.25f, 0.22f, 0.94f);
+    style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.18f, 0.38f, 0.29f, 1.0f);
+    style.Colors[ImGuiCol_HeaderActive] = ImVec4(0.30f, 0.22f, 0.12f, 1.0f);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.96f, 0.78f, 0.42f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.82f, 0.18f, 0.24f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.98f, 0.78f, 0.43f, 1.0f);
+    style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.98f, 0.78f, 0.43f, 0.98f);
 }
 
 static bool setup_core()
@@ -537,6 +563,69 @@ static void process_launcher_input()
 
     /* Settings writes are deferred until an explicit exit/save point. */
     g_previous_buttons = buttons;
+}
+
+static void draw_festive_backdrop()
+{
+    ImDrawList *draw = ImGui::GetBackgroundDrawList();
+    const float w = static_cast<float>(g_width);
+    const float h = static_cast<float>(g_height);
+
+    draw->AddRectFilledMultiColor(ImVec2(0.0f, 0.0f), ImVec2(w, h),
+        IM_COL32(5, 15, 38, 255), IM_COL32(8, 28, 48, 255),
+        IM_COL32(3, 23, 35, 255), IM_COL32(4, 12, 31, 255));
+
+    /* Subtle aurora bands frame the usable area without covering controls. */
+    draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(w, 5.0f),
+        IM_COL32(18, 82, 64, 230));
+    draw->AddRectFilled(ImVec2(0.0f, 5.0f), ImVec2(w, 8.0f),
+        IM_COL32(211, 177, 105, 190));
+    draw->AddRectFilled(ImVec2(0.0f, h - 5.0f), ImVec2(w, h),
+        IM_COL32(18, 93, 67, 220));
+
+    /* Static snow crystal field: deterministic and inexpensive on Xenos. */
+    static const float snow[][3] = {
+        {34, 96, 2.0f}, {92, 178, 1.5f}, {151, 54, 2.2f},
+        {221, 294, 1.6f}, {305, 125, 1.4f}, {382, 54, 2.0f},
+        {478, 678, 1.8f}, {568, 45, 1.4f}, {651, 640, 2.0f},
+        {742, 92, 1.8f}, {826, 680, 1.5f}, {913, 52, 2.1f},
+        {1001, 150, 1.6f}, {1082, 620, 1.8f}, {1164, 88, 1.5f},
+        {1240, 260, 2.0f}, {42, 560, 1.4f}, {1230, 560, 1.7f}
+    };
+    for (unsigned i = 0U; i < sizeof(snow) / sizeof(snow[0]); ++i) {
+        const ImVec2 p(snow[i][0] / 1280.0f * w,
+                       snow[i][1] / 720.0f * h);
+        const float r = snow[i][2];
+        draw->AddCircleFilled(p, r, IM_COL32(222, 237, 247, 185), 6);
+        if ((i % 3U) == 0U) {
+            draw->AddLine(ImVec2(p.x - r * 2.0f, p.y),
+                          ImVec2(p.x + r * 2.0f, p.y),
+                          IM_COL32(222, 237, 247, 110), 1.0f);
+            draw->AddLine(ImVec2(p.x, p.y - r * 2.0f),
+                          ImVec2(p.x, p.y + r * 2.0f),
+                          IM_COL32(222, 237, 247, 110), 1.0f);
+        }
+    }
+
+    /* Small evergreen silhouettes in the lower corners. */
+    for (unsigned side = 0U; side < 2U; ++side) {
+        const float x = side == 0U ? 24.0f : w - 24.0f;
+        const float sign = side == 0U ? 1.0f : -1.0f;
+        const float y = h - 12.0f;
+        for (unsigned tier = 0U; tier < 3U; ++tier) {
+            const float top = y - 22.0f - static_cast<float>(tier) * 17.0f;
+            const float half = 17.0f - static_cast<float>(tier) * 3.0f;
+            draw->AddTriangleFilled(
+                ImVec2(x, top - 15.0f),
+                ImVec2(x - half * sign, top + 8.0f),
+                ImVec2(x + half * sign, top + 8.0f),
+                IM_COL32(14, 78, 59, 190));
+        }
+        draw->AddCircleFilled(ImVec2(x, y - 59.0f), 3.0f,
+                              IM_COL32(205, 48, 58, 230), 8);
+        draw->AddCircleFilled(ImVec2(x + sign * 9.0f, y - 35.0f), 2.5f,
+                              IM_COL32(229, 190, 112, 230), 8);
+    }
 }
 
 static void draw_header()
@@ -1087,6 +1176,8 @@ int main()
         apply_menu_style();
         ImGui_ImplXsdk_NewFrame(g_width, g_height);
         ImGui::NewFrame();
+        if (!gx_libretro_host_is_loaded(&g_host))
+            draw_festive_backdrop();
         if (gx_libretro_host_is_loaded(&g_host))
             draw_game();
         else if (g_settings_page)
