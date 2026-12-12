@@ -1,37 +1,41 @@
-# Xbox 360 — политика качества изображения Genesis Plus GX
+# Xbox 360 — аудит и отбор качества шейдеров Genesis Plus GX
 
-## Текущее рабочее качество
+## Итог отбора
 
-Главный профиль — **Pixel Perfect / Renderer Native**: прямой вывод кадра через Xenos renderer без стороннего shader chain, с `Point/Nearest` для пиксельной чёткости и сохранением выбранной геометрии 4:3 или 16:9.
+За основу выбран native Xenos filter family из SMAS-Xbox-360, а не случайный набор PC GLSL/Slang-пресетов. Перенесены пять специализированных вариантов: Sharp Bilinear, Bilinear, CRT, CRT Aperture Grille и LCD Grid. Нейтральный passthrough оставлен для reference/bypass.
 
-Это не «шейдер `stock.cg`»: runtime shader-chain пока не подключён. В репозитории теперь отслеживаются GLSL-исходники для xSDK/Xenos: нейтральный passthrough, Scanlines и CRT (curvature, RGB separation, aperture grille, vignette). CMake передаёт их в `xsdk_add_shaders()`, который генерирует Xenos containers на этапе XEX-сборки. До успешного CI-компиляции и проверки `xsdk_shader_load()` эти контейнеры не считаются подтверждёнными. Сам xSDK предоставляет низкоуровневый Xenos API: `xsdk_shader_load`, `xsdk_gpu_set_shaders`, `xsdk_gpu_set_texture`, `xsdk_gpu_set_target`, `xsdk_gpu_resolve_texture`, а также компилятор SPIR-V → Xenos container `xsdk_xsc_compile`. Следовательно, аппаратный путь существует; отсутствующая часть — проверенные контейнеры эффектов и интеграция двух проходов в `GxVideoOutput`. Новые исходники лежат в `src/graphics/shaders/`; описание и параметры — `docs/SHADERS_ASSETS_RU.md`. Текущий профиль всё ещё renderer-native: 0 активных внешних shader passes, 0 LUT и 0 промежуточных render targets.
+Главная причина выбора — shader source SMAS специально разделяет эффекты на compile-time варианты. Авторский комментарий в `game.glsl` отмечает, что единый универсальный shader с runtime branches перегружал register pressure и ограничивал Xbox 360 примерно 30 FPS даже при Nearest. Поэтому каждый фильтр остаётся отдельным файлом с заранее выбранным FILTER/CURVE define.
 
-`Linear/Bilinear` остаётся отдельной опцией рендерера, когда пользователь предпочитает более мягкое масштабирование. По умолчанию — Point/Nearest.
+## Выбранные профили
 
-## Что не включать без доказанного выигрыша на Xenon/Xenos
+1. **Sharp Bilinear** — основной кандидат для повседневной игры при масштабировании нецелым коэффициентом: лучше сохраняет пиксельную структуру, чем обычный bilinear.
+2. **CRT Aperture Grille** — наиболее выразительный CRT-режим: beam reconstruction/scanline weighting плюс RGB aperture grille. Предпочтительный «красивый CRT».
+3. **CRT** — более спокойный CRT без RGB aperture grille; меньше визуальной нагрузки и проще читаемость.
+4. **LCD Grid** — для ощущения портативного LCD-дисплея.
+5. **Bilinear** — простой мягкий режим.
+6. **Pixel Perfect / Point** — renderer-native reference и безопасный default; отдельный shader pass для него не требуется.
 
-Не включать в релизный выбор CRT/phosphor/scanlines, composite/NTSC, HQ2x/HQ4x, Scale2x/ScaleFX, xBR/xBRZ, bicubic и многопроходные цепочки только по факту наличия их PC-версий. Нужны подтверждённая совместимость точного Xenos shader compiler/runtime, стабильная память, отсутствие артефактов и измеренный frame-time на реальной Xbox 360.
+## Что исключено из активной сборки
 
-## Геометрия и фильтрация
+Упрощённые самодельные CRT/scanline варианты, ранние экспериментальные Xenos GLSL-порты и PC Slang shader presets не включены в активный shader build. CRT Royale особенно не переносится «как есть»: у него несколько проходов, маски, LUT и требования к памяти/регистрам. HQx/xBRZ также не подменяются упрощёнными CRT-проходами.
 
-- `4:3` — исходная геометрия, центрирование и боковые поля на 16:9 дисплее.
-- `16:9` — намеренное растяжение кадра на широкую область; это не widescreen-патч игры.
-- `Point/Nearest` — режим по умолчанию для максимально чётких пикселей.
-- `Linear/Bilinear` — опциональный мягкий sampler; меняет только игровую текстуру, не текст меню.
-- Геометрия рассчитывается через проверенную функцию `gx_video_settings_compute_viewport()` с проверкой размеров и 64-битным промежуточным умножением.
+## Проверка совместимости
 
-## Производительность рендерера
+Исходники SMAS рассчитаны на Xenos и xost compiler, но их Vulkan4Xenon runtime нельзя переносить в xSDK frontend механически. В Genesis используется xSDK `xsdk_add_shaders()` и собственный `GxVideoOutput`. Поэтому перенесены только алгоритмы и GLSL-исходники, адаптированные под текущий формат текстуры; shader containers генерируются целевым xSDK build.
 
-Преобразование RGB555/RGB565 в 8-битные каналы выполняется точным bit replication (`5→8`, `6→8`) без медленных целочисленных делений в цикле по каждому пикселю. Для уже готового XRGB8888 остаётся копирование с фиксацией alpha. Загрузка GPU texture не блокирует emulation core, если все текстуры заняты fence.
+## Текущий статус
 
-## Release gate для будущих шейдеров
+- Пять выбранных фильтров добавлены в активный `xsdk_add_shaders()` list.
+- Неподходящие ранние wrapper-файлы с include-зависимостями удалены.
+- Слабые/устаревшие shader sources остаются вне активного build list.
+- `GxVideoOutput` пока использует ImGui Image; runtime shader execution ещё не подключён.
+- Профили не должны быть доступны в меню и не должны считаться рабочими до GPU-pass integration, pixel comparison и Xbox 360 hardware validation.
+- Текущий безопасный default — Pixel Perfect / Point.
 
-Каждый новый эффект допускается только после:
-1. наличия tracked GLSL/HLSL-исходника и воспроизводимого build recipe;
-2. успешной компиляции закреплённой версией xSDK/xost в Xenos containers;
-3. проверки register/texture/FBO requirements и расхода памяти;
-4. измерения frame-time и input latency на Xbox 360;
-5. сравнения чёткости/цвета с renderer-native Point baseline;
-6. проверки длинной сессии, смены ROM и восстановления после меню.
+## Release gate
 
-Исходники добавлены, но до прохождения этих условий пресеты не появляются в пользовательском меню и эффекты не объявляются работающими в игре.
+1. Успешная генерация всех выбранных Xenos containers xSDK toolchain.
+2. Проверка sampler binding и push-constant layout для каждого фильтра.
+3. Подключение одного shader pass и сравнение passthrough с исходным кадром.
+4. Аппаратное измерение frame-time и input latency на Xbox 360.
+5. Проверка 60 FPS в тяжёлых сценах, долгой сессии, смены ROM и открытия меню.
