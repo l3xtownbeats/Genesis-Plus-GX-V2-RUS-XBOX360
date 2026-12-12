@@ -50,8 +50,8 @@ static const gx_static_menu_item gx_display_items[] = {
 };
 
 static const gx_static_menu_item gx_graphics_items[] = {
-    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание текстур",
-      "ВЫКЛ — чёткие пиксели (Point/Nearest). ВКЛ — мягкое сглаживание масштабирования (Linear/Bilinear).",
+    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание изображения",
+      "ВЫКЛ — максимальная пиксельная чёткость (Point/Nearest). ВКЛ — оригинальное мягкое сглаживание при масштабировании (Linear/Bilinear).",
       GX_SETTINGS_PAGE_ROOT },
     { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Качество изображения",
       "Текущий режим фильтрации игрового кадра. Текст меню обрабатывается отдельно.",
