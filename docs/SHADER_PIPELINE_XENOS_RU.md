@@ -10,7 +10,7 @@
 - `xsdk_gpu_set_target()` и `xsdk_gpu_resolve_texture()` — проход через eDRAM с resolve в texture;
 - `xsdk_xsc_compile()` — компиляция SPIR-V в Xenos container.
 
-Текущий Genesis frontend эти API пока не использует. Его `GxVideoOutput` загружает кадр в кольцо из трёх текстур и показывает его через ImGui Image; шейдерной цепочки в нём нет.
+Текущий `GxVideoOutput` пока не использует эти API: он загружает кадр в кольцо из трёх текстур и показывает его через ImGui Image. Добавлены исходники `video_quad.vert`, `video_passthrough.frag`, `video_scanlines.frag` и `video_crt.frag` в `src/graphics/shaders/`; CMake запускает `xsdk_add_shaders()` для их компиляции в Xenos containers. Они пока не загружаются и не выполняются runtime-рендерером.
 
 ## Контракт пользовательских слотов
 
@@ -40,8 +40,9 @@ Render target и выходные texture должны иметь согласо
 
 - PC GLSL/Cg файл не является Xenos shader container и не загружается напрямую.
 - Shader container должен быть собран совместимым xost/XSC toolchain и проверен через `xsdk_shader_load()`.
-- Сначала реализуется один нейтральный textured pass и проверяется pixel-exact bypass/вывод.
-- Затем добавляются отдельные эффекты: Scanlines, CRT, Sharp и другие — каждый отдельным контейнером и тестом.
+- Сначала собираются контейнеры из tracked GLSL-исходников: neutral passthrough, Scanlines и CRT.
+- Затем реализуется и проверяется один нейтральный textured pass с pixel-exact bypass.
+- После GPU-проверки подключаются Scanlines и CRT как опциональные профили; неподтверждённые эффекты остаются скрыты.
 - Не включать эффект в UI до проверки контейнера, sampler, vertex layout, constants, render-target resolve и fence lifetime.
 - Два прохода включаются только при измеренном бюджете frame time; текущий Point/Nearest baseline всегда остаётся доступен.
 

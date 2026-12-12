@@ -29,9 +29,10 @@ typedef struct gx_shader_quality_profile {
  *
  * The current build exposes a renderer-native Pixel Perfect profile:
  * Point/Nearest sampling, zero external shader passes, zero LUTs and no FBO.
- * No external shader asset is approved because this branch does not package
- * a shader runtime or a verified Xenos-compatible shader file. Keep unknown
- * or untested effects hidden until the runtime and assets are actually added.
+ * GLSL source assets for pass-through, Scanlines and CRT are tracked and added
+ * to the xSDK shader build. They are not yet loaded by the runtime renderer,
+ * so no external effect is approved until container compilation, GPU pass
+ * integration and Xbox 360 validation have succeeded.
  */
 size_t gx_shader_quality_profile_count(void);
 const gx_shader_quality_profile *gx_shader_quality_profile_at(size_t index);

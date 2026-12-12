@@ -4,7 +4,7 @@
 
 Главный профиль — **Pixel Perfect / Renderer Native**: прямой вывод кадра через Xenos renderer без стороннего shader chain, с `Point/Nearest` для пиксельной чёткости и сохранением выбранной геометрии 4:3 или 16:9.
 
-Это не «шейдер `stock.cg`»: в проекте пока нет подключённого runtime shader-chain и отслеживаемых shader assets. При этом сам xSDK уже предоставляет низкоуровневый Xenos API: `xsdk_shader_load`, `xsdk_gpu_set_shaders`, `xsdk_gpu_set_texture`, `xsdk_gpu_set_target`, `xsdk_gpu_resolve_texture`, а также компилятор SPIR-V → Xenos container `xsdk_xsc_compile`. Следовательно, аппаратный путь существует; отсутствующая часть — проверенные контейнеры эффектов и интеграция двух проходов в `GxVideoOutput`. В закреплённом upstream Genesis Plus GX дереве shader assets не обнаружены. Поэтому текущий профиль честно остаётся renderer-native: 0 внешних shader passes, 0 LUT, 0 промежуточных render targets.
+Это не «шейдер `stock.cg`»: runtime shader-chain пока не подключён. В репозитории теперь отслеживаются GLSL-исходники для xSDK/Xenos: нейтральный passthrough, Scanlines и CRT (curvature, RGB separation, aperture grille, vignette). CMake передаёт их в `xsdk_add_shaders()`, который генерирует Xenos containers на этапе XEX-сборки. До успешного CI-компиляции и проверки `xsdk_shader_load()` эти контейнеры не считаются подтверждёнными. Сам xSDK предоставляет низкоуровневый Xenos API: `xsdk_shader_load`, `xsdk_gpu_set_shaders`, `xsdk_gpu_set_texture`, `xsdk_gpu_set_target`, `xsdk_gpu_resolve_texture`, а также компилятор SPIR-V → Xenos container `xsdk_xsc_compile`. Следовательно, аппаратный путь существует; отсутствующая часть — проверенные контейнеры эффектов и интеграция двух проходов в `GxVideoOutput`. Новые исходники лежат в `src/graphics/shaders/`; описание и параметры — `docs/SHADERS_ASSETS_RU.md`. Текущий профиль всё ещё renderer-native: 0 активных внешних shader passes, 0 LUT и 0 промежуточных render targets.
 
 `Linear/Bilinear` остаётся отдельной опцией рендерера, когда пользователь предпочитает более мягкое масштабирование. По умолчанию — Point/Nearest.
 
@@ -27,11 +27,11 @@
 ## Release gate для будущих шейдеров
 
 Каждый новый эффект допускается только после:
-1. наличия исходного `.cg`/`.cgp` в tracked assets;
-2. успешной компиляции точной версией XDK/Xenos shader compiler;
+1. наличия tracked GLSL/HLSL-исходника и воспроизводимого build recipe;
+2. успешной компиляции закреплённой версией xSDK/xost в Xenos containers;
 3. проверки register/texture/FBO requirements и расхода памяти;
 4. измерения frame-time и input latency на Xbox 360;
 5. сравнения чёткости/цвета с renderer-native Point baseline;
 6. проверки длинной сессии, смены ROM и восстановления после меню.
 
-Пока эти условия не выполнены, никаких неподтверждённых shader-файлов и пресетов в пользовательском меню нет.
+Исходники добавлены, но до прохождения этих условий пресеты не появляются в пользовательском меню и эффекты не объявляются работающими в игре.
