@@ -34,6 +34,12 @@ if(GX_BUILD_HOST_TESTS)
     set_target_properties(gx_shader_quality_policy PROPERTIES
         C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 
+    add_library(gx_shader_preset_manager STATIC src/graphics/shader_preset_manager.c)
+    target_include_directories(gx_shader_preset_manager PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics")
+    set_target_properties(gx_shader_preset_manager PROPERTIES
+        C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+
     add_library(gx_video_settings STATIC src/graphics/video_settings.c)
     target_include_directories(gx_video_settings PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics")
@@ -111,13 +117,13 @@ if(GX_BUILD_HOST_TESTS)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         foreach(target gx_quick_menu_hotkey gx_launcher_logic gx_input_mapping
                        gx_core_settings gx_config_store gx_xsdk_storage
-                       gx_xsdk_input_adapter gx_shader_quality_policy gx_video_settings)
+                       gx_xsdk_input_adapter gx_shader_quality_policy gx_shader_preset_manager gx_video_settings)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
         foreach(target quick_menu_hotkey_test rom_extension_filter_test rom_catalog_test
                        launcher_model_test launcher_state_store_test controller_mapping_test core_settings_model_test
                        config_store_test xsdk_storage_test xsdk_input_adapter_test
-                       shader_quality_policy_test video_settings_test)
+                       shader_quality_policy_test shader_preset_manager_test video_settings_test)
             target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
         endforeach()
     endif()
@@ -130,6 +136,7 @@ if(GX_BUILD_HOST_TESTS)
     add_test(NAME controller_mapping COMMAND controller_mapping_test)
     add_test(NAME core_settings_model COMMAND core_settings_model_test)
     add_test(NAME shader_quality_policy COMMAND shader_quality_policy_test)
+    add_test(NAME shader_preset_manager COMMAND shader_preset_manager_test)
     add_test(NAME video_settings COMMAND video_settings_test)
     add_test(NAME config_store COMMAND config_store_test)
     add_test(NAME xsdk_storage COMMAND xsdk_storage_test)
