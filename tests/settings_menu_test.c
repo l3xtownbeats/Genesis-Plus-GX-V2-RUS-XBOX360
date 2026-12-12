@@ -171,16 +171,29 @@ static void test_graphics_toggle_changes_point_linear_and_quality_label(void)
     assert(smoothing.value == 0);
     assert(strstr(smoothing.value_text, "ВЫКЛ") != NULL);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
-    assert(quality.kind == GX_SETTINGS_ITEM_LABEL);
-    assert(strstr(quality.value_text, "Максимальная чёткость") != NULL);
+    assert(quality.kind == GX_SETTINGS_ITEM_CHOICE);
+    assert(strcmp(quality.id, "graphics.shader_profile") == 0);
+    assert(quality.value == GX_VIDEO_SHADER_SHARP_BILINEAR);
+    assert(quality.choice_count == GX_VIDEO_SHADER_PROFILE_COUNT);
+    assert(strstr(quality.value_text, "РЕКОМЕНДУЕТСЯ") != NULL);
 
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
            GX_SETTINGS_MENU_VALUE_CHANGED);
     assert(host.video_settings.smoothing_enabled);
     assert(gx_video_settings_get_sampler_filter(&host.video_settings) ==
            GX_VIDEO_SAMPLER_LINEAR);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_get_item(&menu, 2U, &quality));
+    assert(quality.kind == GX_SETTINGS_ITEM_LABEL);
+    assert(strstr(quality.value_text, "Sharp Bilinear") != NULL);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_UP) ==
+           GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_RIGHT) ==
+           GX_SETTINGS_MENU_VALUE_CHANGED);
+    assert(host.video_settings.shader_profile == GX_VIDEO_SHADER_BILINEAR);
     assert(gx_settings_menu_get_item(&menu, 1U, &quality));
-    assert(strstr(quality.value_text, "Оригинальное сглаживание") != NULL);
+    assert(strstr(quality.value_text, "Bilinear") != NULL);
 }
 
 static void test_core_options_are_inserted_into_matching_categories(void)
@@ -202,8 +215,8 @@ static void test_core_options_are_inserted_into_matching_categories(void)
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
            GX_SETTINGS_MENU_PAGE_CHANGED);
     assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_GRAPHICS);
-    assert(gx_settings_menu_item_count(&menu) == 3U);
-    assert(gx_settings_menu_get_item(&menu, 2U, &item));
+    assert(gx_settings_menu_item_count(&menu) == 4U);
+    assert(gx_settings_menu_get_item(&menu, 3U, &item));
     assert(item.from_core);
     assert(strcmp(item.id, "fake_video_aspect") == 0);
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
@@ -312,6 +325,8 @@ static void test_system_actions_restore_defaults(void)
     assert(gx_video_settings_set_aspect(
         &host.video_settings, GX_VIDEO_ASPECT_16_9));
     assert(gx_video_settings_set_smoothing(&host.video_settings, true));
+    assert(gx_video_settings_set_shader_profile(
+        &host.video_settings, GX_VIDEO_SHADER_CRT));
     host.options.states[1].selected_value = 1U;
     g_change_calls = 0U;
 
@@ -350,6 +365,7 @@ static void test_system_actions_restore_defaults(void)
     assert(!gx_settings_menu_confirmation_pending(&menu));
     assert(host.video_settings.aspect == GX_VIDEO_ASPECT_4_3);
     assert(!host.video_settings.smoothing_enabled);
+    assert(host.video_settings.shader_profile == GX_VIDEO_SHADER_SHARP_BILINEAR);
     assert(gx_settings_menu_take_values_changed(&menu));
 
     assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
