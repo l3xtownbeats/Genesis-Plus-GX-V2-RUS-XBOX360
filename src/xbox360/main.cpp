@@ -1120,7 +1120,7 @@ int main()
     }
     g_present_ready = true;
 
-    if (!g_video.init()) {
+    if (!g_video.init(g_width, g_height)) {
         shutdown_runtime();
         return 1;
     }
