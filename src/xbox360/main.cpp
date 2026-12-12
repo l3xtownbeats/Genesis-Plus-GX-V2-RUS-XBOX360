@@ -1044,7 +1044,8 @@ static void draw_game()
                                     static_cast<float>(g_height)));
     ImGui::Begin("##game-view", nullptr,
         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav);
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav |
+        ImGuiWindowFlags_NoBackground);
 
     if (g_video.has_frame()) {
         gx_video_settings default_settings;
