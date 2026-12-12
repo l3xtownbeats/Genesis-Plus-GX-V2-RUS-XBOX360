@@ -82,6 +82,20 @@ static bool g_library_ready = false;
 static bool g_quit = false;
 static bool g_settings_page = false;
 static bool g_authors_page = false;
+static bool g_achievements_page = false;
+
+/* One selected-game cover is cached; no background decoding or GPU work in core callbacks. */
+static constexpr unsigned kCoverTextureSize = 256U;
+static XsdkTexture g_cover_texture;
+static uint32_t g_cover_pixels[kCoverTextureSize * kCoverTextureSize];
+static bool g_cover_texture_allocated = false;
+static bool g_cover_valid = false;
+static bool g_cover_drawn = false;
+static uint32_t g_cover_fence = 0U;
+static unsigned g_cover_width = 0U;
+static unsigned g_cover_height = 0U;
+static char g_cover_cached_rom[GX_ROM_PATH_MAX] = {};
+
 static bool g_exit_confirmation = false;
 static bool g_reset_confirmation = false;
 static unsigned g_width = kDisplayWidth;
@@ -530,6 +544,8 @@ static void process_launcher_input()
         if ((pressed & INPUT_GAMEPAD_BACK) != 0U) {
             if (g_authors_page)
                 g_authors_page = false;
+            else if (g_achievements_page)
+                g_achievements_page = false;
             else
                 g_exit_confirmation = true;
         }
@@ -537,6 +553,269 @@ static void process_launcher_input()
 
     /* Settings writes are deferred until an explicit exit/save point. */
     g_previous_buttons = buttons;
+}
+
+
+static void draw_header();
+
+static uint16_t read_u16_le(const unsigned char *p)
+{
+    return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8U));
+}
+
+static uint32_t read_u32_le(const unsigned char *p)
+{
+    return static_cast<uint32_t>(p[0]) |
+           (static_cast<uint32_t>(p[1]) << 8U) |
+           (static_cast<uint32_t>(p[2]) << 16U) |
+           (static_cast<uint32_t>(p[3]) << 24U);
+}
+
+/* Artwork contract: an uncompressed 24/32-bit BMP next to the ROM as
+ * <rom filename>.bmp, for example Sonic.bin.bmp. Max decoded size: 256x256. */
+static bool load_selected_cover(const gx_rom_entry *entry)
+{
+    char cover_path[GX_ROM_PATH_MAX + 8U];
+    unsigned char header[54];
+    unsigned char row[1024];
+    FILE *file;
+    uint32_t pixel_offset;
+    int32_t width;
+    int32_t signed_height;
+    uint32_t raw_height;
+    unsigned height;
+    unsigned bits_per_pixel;
+    unsigned bytes_per_pixel;
+    unsigned row_bytes;
+    unsigned y;
+
+    if (entry == nullptr)
+        return false;
+    if (std::strcmp(g_cover_cached_rom, entry->path) == 0)
+        return g_cover_valid;
+
+    if (g_cover_texture_allocated &&
+        !xsdk_gpu_fence_done(g_cover_fence))
+        return false;
+
+    if (g_cover_texture_allocated) {
+        xsdk_texture_free(&g_cover_texture);
+        g_cover_texture_allocated = false;
+    }
+    g_cover_valid = false;
+    g_cover_width = 0U;
+    g_cover_height = 0U;
+
+    const std::size_t path_length = std::strlen(entry->path);
+    if (path_length + sizeof(".bmp") > sizeof(cover_path))
+        return false;
+    std::memcpy(cover_path, entry->path, path_length);
+    std::memcpy(cover_path + path_length, ".bmp", sizeof(".bmp"));
+
+    file = std::fopen(cover_path, "rb");
+    if (file == nullptr) {
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    if (std::fread(header, 1U, sizeof(header), file) != sizeof(header) ||
+        header[0] != 'B' || header[1] != 'M') {
+        std::fclose(file);
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    pixel_offset = read_u32_le(header + 10U);
+    width = static_cast<int32_t>(read_u32_le(header + 18U));
+    raw_height = read_u32_le(header + 22U);
+    signed_height = static_cast<int32_t>(raw_height);
+    bits_per_pixel = read_u16_le(header + 28U);
+
+    if (read_u16_le(header + 26U) != 1U ||
+        (bits_per_pixel != 24U && bits_per_pixel != 32U) ||
+        read_u32_le(header + 30U) != 0U ||
+        width <= 0 || width > static_cast<int32_t>(kCoverTextureSize) ||
+        raw_height == 0U || raw_height == 0x80000000U) {
+        std::fclose(file);
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    height = static_cast<unsigned>(signed_height < 0 ?
+        -signed_height : signed_height);
+    if (height > kCoverTextureSize) {
+        std::fclose(file);
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    bytes_per_pixel = bits_per_pixel / 8U;
+    row_bytes = ((static_cast<unsigned>(width) * bytes_per_pixel + 3U) / 4U) * 4U;
+    if (row_bytes > sizeof(row) ||
+        std::fseek(file, static_cast<long>(pixel_offset), SEEK_SET) != 0) {
+        std::fclose(file);
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    for (unsigned i = 0U; i < kCoverTextureSize * kCoverTextureSize; ++i)
+        g_cover_pixels[i] = 0xFF10151EU;
+
+    for (y = 0U; y < height; ++y) {
+        if (std::fread(row, 1U, row_bytes, file) != row_bytes) {
+            std::fclose(file);
+            std::strncpy(g_cover_cached_rom, entry->path,
+                         sizeof(g_cover_cached_rom) - 1U);
+            g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+            return false;
+        }
+        const unsigned destination_y = signed_height < 0 ?
+            y : (height - 1U - y);
+        for (unsigned x = 0U; x < static_cast<unsigned>(width); ++x) {
+            const unsigned char *pixel = row + x * bytes_per_pixel;
+            g_cover_pixels[destination_y * kCoverTextureSize + x] =
+                0xFF000000U |
+                (static_cast<uint32_t>(pixel[2]) << 16U) |
+                (static_cast<uint32_t>(pixel[1]) << 8U) |
+                static_cast<uint32_t>(pixel[0]);
+        }
+    }
+    std::fclose(file);
+
+    const NTSTATUS status = xsdk_texture_create(
+        &g_cover_texture, XSDK_FORMAT_A8R8G8B8,
+        kCoverTextureSize, kCoverTextureSize, 1U, true);
+    if (!NT_SUCCESS(status)) {
+        std::strncpy(g_cover_cached_rom, entry->path,
+                     sizeof(g_cover_cached_rom) - 1U);
+        g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+        return false;
+    }
+
+    g_cover_texture_allocated = true;
+    xsdk_texture_upload_rows(
+        &g_cover_texture, 0U, 0U, kCoverTextureSize,
+        g_cover_pixels, kCoverTextureSize * sizeof(uint32_t));
+    g_cover_width = static_cast<unsigned>(width);
+    g_cover_height = height;
+    g_cover_valid = true;
+    std::strncpy(g_cover_cached_rom, entry->path,
+                 sizeof(g_cover_cached_rom) - 1U);
+    g_cover_cached_rom[sizeof(g_cover_cached_rom) - 1U] = '\0';
+    return true;
+}
+
+static void draw_selected_cover(const gx_rom_entry *entry)
+{
+    if (!load_selected_cover(entry)) {
+        ImGui::BeginChild("##artwork-placeholder", ImVec2(-1.0f, 174.0f), true);
+        ImGui::SetCursorPosY(48.0f);
+        ImGui::SetCursorPosX(24.0f);
+        ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
+                           "GENESIS  /  16-BIT");
+        ImGui::SetCursorPosX(24.0f);
+        ImGui::TextDisabled("ОБЛОЖКА НЕ ДОБАВЛЕНА");
+        ImGui::EndChild();
+        return;
+    }
+
+    ImGui::BeginChild("##game-cover", ImVec2(-1.0f, 174.0f), true);
+    const float max_width = ImGui::GetContentRegionAvail().x;
+    const float max_height = ImGui::GetContentRegionAvail().y;
+    float scale = max_width / static_cast<float>(g_cover_width);
+    const float height_scale = max_height / static_cast<float>(g_cover_height);
+    if (height_scale < scale)
+        scale = height_scale;
+    const float image_width = static_cast<float>(g_cover_width) * scale;
+    const float image_height = static_cast<float>(g_cover_height) * scale;
+    ImGui::SetCursorPos(ImVec2(
+        (max_width - image_width) * 0.5f,
+        (max_height - image_height) * 0.5f));
+    ImGui::Image(
+        static_cast<ImTextureID>(reinterpret_cast<intptr_t>(
+            &g_cover_texture)),
+        ImVec2(image_width, image_height),
+        ImVec2(0.0f, 0.0f),
+        ImVec2(static_cast<float>(g_cover_width) / kCoverTextureSize,
+               static_cast<float>(g_cover_height) / kCoverTextureSize));
+    g_cover_drawn = true;
+    ImGui::EndChild();
+}
+
+static void draw_achievements()
+{
+    draw_header();
+    std::size_t played = 0U;
+    std::size_t favorites = 0U;
+    for (std::size_t i = 0U; i < g_scan_result.count; ++i) {
+        if (g_last_played[i] != 0U)
+            ++played;
+        if (g_favorites[i])
+            ++favorites;
+    }
+
+    struct Achievement {
+        const char *title;
+        const char *description;
+        std::size_t progress;
+        std::size_t target;
+    };
+    const Achievement achievements[] = {
+        {"ПЕРВОЕ ЗНАКОМСТВО", "Добавьте хотя бы одну игру в библиотеку.",
+         g_scan_result.count, 1U},
+        {"ПЕРВЫЙ СТАРТ", "Запустите свою первую игру.",
+         played, 1U},
+        {"ЛЮБИМЧИК", "Добавьте первую игру в избранное.",
+         favorites, 1U},
+        {"ПЯТЬ ПРИКЛЮЧЕНИЙ", "Запустите пять разных игр.",
+         played, 5U},
+        {"КОЛЛЕКЦИОНЕР", "Соберите десять игр в избранном.",
+         favorites, 10U},
+        {"БОЛЬШАЯ КОЛЛЕКЦИЯ", "Добавьте 50 поддерживаемых ROM.",
+         g_scan_result.count, 50U}
+    };
+
+    ImGui::SetCursorPos(ImVec2(32.0f, 88.0f));
+    ImGui::BeginChild("##achievements-panel", ImVec2(1216.0f, 560.0f), true);
+    ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
+                       "ДОСТИЖЕНИЯ");
+    ImGui::SameLine();
+    ImGui::TextDisabled("ЛОКАЛЬНЫЙ ПРОФИЛЬ  /  OFFLINE");
+    ImGui::Separator();
+    ImGui::Text("ИГРЫ В БИБЛИОТЕКЕ: %u     ЗАПУЩЕНО: %u     ИЗБРАННОЕ: %u",
+        static_cast<unsigned>(g_scan_result.count),
+        static_cast<unsigned>(played),
+        static_cast<unsigned>(favorites));
+    ImGui::Spacing();
+
+    for (const Achievement &achievement : achievements) {
+        const bool unlocked = achievement.progress >= achievement.target;
+        ImGui::BeginChild(achievement.title, ImVec2(0.0f, 62.0f), true);
+        ImGui::TextColored(
+            unlocked ? ImVec4(0.88f, 0.73f, 0.46f, 1.0f) :
+                       ImVec4(0.55f, 0.58f, 0.64f, 1.0f),
+            "%s  %s", unlocked ? "★" : "○", achievement.title);
+        ImGui::SameLine();
+        ImGui::TextDisabled("%u / %u",
+            static_cast<unsigned>(achievement.progress),
+            static_cast<unsigned>(achievement.target));
+        ImGui::TextWrapped("%s", achievement.description);
+        ImGui::EndChild();
+    }
+    ImGui::TextDisabled(
+        "Прогресс рассчитывается по локальной библиотеке и истории запусков. "
+        "Сетевые сервисы достижений не подключены.");
+    ImGui::EndChild();
 }
 
 static void draw_header()
@@ -549,6 +828,7 @@ static void draw_header()
             (void)save_settings(false);
         g_settings_page = false;
         g_authors_page = false;
+        g_achievements_page = false;
     }
     ImGui::SameLine();
     if (ImGui::Button("НАСТРОЙКИ", ImVec2(170.0f, 42.0f))) {
@@ -556,16 +836,26 @@ static void draw_header()
             (void)gx_settings_menu_show(&g_settings_menu);
         g_settings_page = true;
         g_authors_page = false;
+        g_achievements_page = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button("АВТОРЫ", ImVec2(130.0f, 42.0f))) {
+    if (ImGui::Button("ДОСТИЖЕНИЯ", ImVec2(160.0f, 42.0f))) {
         if (g_settings_page)
             (void)save_settings(false);
         g_settings_page = false;
+        g_authors_page = false;
+        g_achievements_page = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("АВТОРЫ", ImVec2(110.0f, 42.0f))) {
+        if (g_settings_page)
+            (void)save_settings(false);
+        g_settings_page = false;
+        g_achievements_page = false;
         g_authors_page = true;
     }
     ImGui::SameLine();
-    if (ImGui::Button("ВЫХОД", ImVec2(110.0f, 42.0f)))
+    if (ImGui::Button("ВЫХОД", ImVec2(90.0f, 42.0f)))
         g_exit_confirmation = true;
     ImGui::SameLine();
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 150.0f);
@@ -687,16 +977,7 @@ static void draw_game_library()
     ImGui::Separator();
     const gx_rom_entry *entry = gx_launcher_model_current(&g_library);
     if (entry != nullptr) {
-        /* Artwork slot is deliberately a neutral placeholder until real
-         * per-ROM artwork discovery and texture lifetime are implemented. */
-        ImGui::BeginChild("##artwork-placeholder", ImVec2(-1.0f, 174.0f), true);
-        ImGui::SetCursorPosY(48.0f);
-        ImGui::SetCursorPosX(24.0f);
-        ImGui::TextColored(ImVec4(0.88f, 0.73f, 0.46f, 1.0f),
-                           "GENESIS  /  16-BIT");
-        ImGui::SetCursorPosX(24.0f);
-        ImGui::TextDisabled("ОБЛОЖКА НЕ ДОБАВЛЕНА");
-        ImGui::EndChild();
+        draw_selected_cover(entry);
 
         ImGui::Spacing();
         ImGui::TextWrapped("%s", entry->name);
@@ -1000,6 +1281,11 @@ static void shutdown_runtime()
         ImGui::DestroyContext();
         g_imgui_context_ready = false;
     }
+    if (g_cover_texture_allocated) {
+        if (xsdk_gpu_fence_done(g_cover_fence))
+            xsdk_texture_free(&g_cover_texture);
+        g_cover_texture_allocated = false;
+    }
     if (g_video_ready) {
         g_video.shutdown();
         g_video_ready = false;
@@ -1091,6 +1377,8 @@ int main()
             draw_game();
         else if (g_settings_page)
             draw_settings();
+        else if (g_achievements_page)
+            draw_achievements();
         else if (g_authors_page)
             draw_authors();
         else
@@ -1107,6 +1395,10 @@ int main()
             xsdk_present_end();
             if (gx_libretro_host_is_loaded(&g_host))
                 g_video.mark_current_texture_used();
+            if (g_cover_drawn) {
+                g_cover_fence = xsdk_gpu_fence();
+                g_cover_drawn = false;
+            }
         }
 
         gx_libretro_host_end_frontend_frame(&g_host);
