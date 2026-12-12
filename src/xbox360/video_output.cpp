@@ -185,10 +185,8 @@ bool GxVideoOutput::init(unsigned output_width, unsigned output_height)
     pixel_shader_loaded_ = true;
 
     static const XsdkVertexElement layout[] = {
-        { .usage = XSDK_USAGE_POSITION, .format = XSDK_VERTEX_FLOAT2,
-          .offset_bytes = 0U },
-        { .usage = XSDK_USAGE_TEXCOORD, .format = XSDK_VERTEX_FLOAT2,
-          .offset_bytes = 8U }
+        { XSDK_USAGE_POSITION, 0U, XSDK_VERTEX_FLOAT2, 0U, 0U },
+        { XSDK_USAGE_TEXCOORD, 0U, XSDK_VERTEX_FLOAT2, 0U, 8U }
     };
     status = xsdk_shader_set_vertex_layout(
         &vertex_shader_, layout, 2U, (const uint32_t[]){ 16U });
@@ -218,11 +216,8 @@ bool GxVideoOutput::init(unsigned output_width, unsigned output_height)
     }
 
     const XsdkSampler sampler = {
-        .mag_filter = XSDK_FILTER_LINEAR,
-        .min_filter = XSDK_FILTER_LINEAR,
-        .mip_filter = XSDK_FILTER_POINT,
-        .address_u = XSDK_ADDRESS_CLAMP,
-        .address_v = XSDK_ADDRESS_CLAMP
+        XSDK_FILTER_LINEAR, XSDK_FILTER_LINEAR, XSDK_FILTER_POINT,
+        XSDK_ADDRESS_CLAMP, XSDK_ADDRESS_CLAMP
     };
     xsdk_texture_sampler_state(&sampler_state_, &sampler);
 
