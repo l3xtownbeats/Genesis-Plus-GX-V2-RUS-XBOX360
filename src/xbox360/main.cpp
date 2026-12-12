@@ -556,6 +556,8 @@ static void process_launcher_input()
 }
 
 
+static void draw_header();
+
 static uint16_t read_u16_le(const unsigned char *p)
 {
     return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8U));
@@ -580,6 +582,7 @@ static bool load_selected_cover(const gx_rom_entry *entry)
     uint32_t pixel_offset;
     int32_t width;
     int32_t signed_height;
+    uint32_t raw_height;
     unsigned height;
     unsigned bits_per_pixel;
     unsigned bytes_per_pixel;
@@ -628,15 +631,15 @@ static bool load_selected_cover(const gx_rom_entry *entry)
 
     pixel_offset = read_u32_le(header + 10U);
     width = static_cast<int32_t>(read_u32_le(header + 18U));
-    signed_height = static_cast<int32_t>(read_u32_le(header + 22U));
+    raw_height = read_u32_le(header + 22U);
+    signed_height = static_cast<int32_t>(raw_height);
     bits_per_pixel = read_u16_le(header + 28U);
 
     if (read_u16_le(header + 26U) != 1U ||
         (bits_per_pixel != 24U && bits_per_pixel != 32U) ||
         read_u32_le(header + 30U) != 0U ||
         width <= 0 || width > static_cast<int32_t>(kCoverTextureSize) ||
-        signed_height == 0 ||
-        signed_height == (-static_cast<int32_t>(0x80000000U))) {
+        raw_height == 0U || raw_height == 0x80000000U) {
         std::fclose(file);
         std::strncpy(g_cover_cached_rom, entry->path,
                      sizeof(g_cover_cached_rom) - 1U);
