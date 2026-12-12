@@ -776,3 +776,22 @@ Workflow `.github/workflows/xsdk-genesis-core-build.yml` расширен job `b
 - Xenia Canary: загрузка XEX и ROM, отрисовка кадров, звук, ввод обоих контроллеров, сохранения/загрузка и длительная стабильность.
 - Реальная Xbox 360 Freeboot/RGH/JTAG: отдельный финальный аппаратный прогон.
 - До прохождения runtime-проверок сборка остаётся предварительным релизным кандидатом, не финальным релизом.
+
+---
+
+## 16. Подтверждение нативной сборки XEX — 12 декабря 2026
+
+**GitHub Actions run #87 — SUCCESS** (commit `82b7e6aba28b9f0bbcfd2304cfa74d35e0658dc0`):
+- Job сборки Genesis core: SUCCESS.
+- Job нативной сборки Xbox 360 XEX: SUCCESS.
+- Artifact: `genesis-plus-gx-xbox360-xex`, ID `16587593662`.
+- ZIP artifact: 1,634,044 bytes; SHA-256 `a8556dfae01235a01a5ce5cbd492e26ab7220674a66a3614957615b9a082081b`.
+- Внутри: XEX, `BUILD_MANIFEST.txt`, `SHA256SUMS.txt`.
+- XEX: 4,988,928 bytes; SHA-256 `918a626bf774321cbc58dac0b29c27e94addae7a6d3c1f83a7ea16e493c4b873`.
+- Core archive SHA-256: `67cf1094a90324ee198243e96f49c3b18b19b3a37ab9dccb713f8edb6d0915ea`.
+- Проверка скачанного XEX: PASS — XEX2 magic, embedded PE32, PowerPC machine `0x01F2`, 3 PE sections, 9 уникальных XEX optional headers; границы таблиц и заголовков корректны.
+- ZIP digest и XEX digest независимо пересчитаны после скачивания artifact и совпали с опубликованными значениями.
+
+**Что это доказывает:** текущий исходный код успешно компилируется и линкуется в нативный Xbox 360 XEX; скачанный контейнер проходит структурную проверку.
+
+**Что это НЕ доказывает:** запуск XEX, загрузку ROM, вывод изображения, звук, ввод двух контроллеров, сохранения и стабильность в Xenia или на физической Xbox 360. Эти runtime gates остаются открытыми. Сборка не объявляется финальным релизом.
