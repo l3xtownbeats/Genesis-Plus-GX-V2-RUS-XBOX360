@@ -4,8 +4,16 @@
 
 static const char *const gx_aspect_values[] = { "4:3", "16:9" };
 static const char *const gx_aspect_labels[] = {
-    "4:3 — Original",
-    "16:9 — Widescreen"
+    "4:3 — Оригинал",
+    "16:9 — Широкий экран"
+};
+static const char *const gx_theme_values[] = { "noir", "midnight", "emerald" };
+static const char *const gx_theme_labels[] = {
+    "NOIR / CHAMPAGNE", "MIDNIGHT / BLUE", "GRAPHITE / EMERALD"
+};
+static const char *const gx_scale_values[] = { "standard", "compact", "large" };
+static const char *const gx_scale_labels[] = {
+    "Стандартный", "Компактный", "Крупный"
 };
 
 typedef struct gx_static_menu_item {
@@ -17,88 +25,101 @@ typedef struct gx_static_menu_item {
 } gx_static_menu_item;
 
 static const gx_static_menu_item gx_root_items[] = {
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.display", "Display",
-      "Screen format, 4:3 / 16:9 and viewport.", GX_SETTINGS_PAGE_DISPLAY },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.graphics", "Graphics",
-      "Texture filtering, image sharpness and core video options.", GX_SETTINGS_PAGE_GRAPHICS },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.colour", "Colour",
-      "Colour controls supplied by the active core and renderer.", GX_SETTINGS_PAGE_COLOUR },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.audio", "Audio",
-      "Audio output and channel options supplied by the core.", GX_SETTINGS_PAGE_AUDIO },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.controls", "Controls",
-      "Player 1 / Player 2 input and supported core input options.", GX_SETTINGS_PAGE_CONTROLS },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.game_saves", "Game & Saves",
-      "Console region, emulated hardware and compatibility options.", GX_SETTINGS_PAGE_GAME_SAVES },
-    { GX_SETTINGS_ITEM_SUBMENU, "settings.system", "System",
-      "Restore defaults and system-level options.", GX_SETTINGS_PAGE_SYSTEM }
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.display", "Экран",
+      "Формат изображения 4:3 / 16:9 и область вывода.", GX_SETTINGS_PAGE_DISPLAY },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.graphics", "Графика",
+      "Фильтрация текстур, чёткость изображения и параметры видео ядра.", GX_SETTINGS_PAGE_GRAPHICS },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.colour", "Цвет",
+      "Настройки цвета, доступные в активном ядре и видеодрайвере.", GX_SETTINGS_PAGE_COLOUR },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.audio", "Звук",
+      "Вывод звука и параметры каналов, предоставляемые ядром.", GX_SETTINGS_PAGE_AUDIO },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.controls", "Управление",
+      "Ввод игроков 1 и 2 и поддерживаемые параметры управления ядра.", GX_SETTINGS_PAGE_CONTROLS },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.game_saves", "Игра и сохранения",
+      "Регион системы, эмулируемое оборудование и параметры совместимости.", GX_SETTINGS_PAGE_GAME_SAVES },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.system", "Система",
+      "Восстановление стандартных параметров и системные действия.", GX_SETTINGS_PAGE_SYSTEM },
+    { GX_SETTINGS_ITEM_SUBMENU, "settings.menu_style", "Стиль меню",
+      "Оформление оболочки: цветовая тема и масштаб интерфейса. Не меняет изображение игры.", GX_SETTINGS_PAGE_MENU_STYLE }
 };
 
 static const gx_static_menu_item gx_display_items[] = {
-    { GX_SETTINGS_ITEM_CHOICE, "display.aspect", "Aspect Ratio",
-      "4:3 preserves the classic Genesis picture shape. 16:9 fills the wide screen and stretches a standard 4:3 frame.",
+    { GX_SETTINGS_ITEM_CHOICE, "display.aspect", "Соотношение сторон",
+      "4:3 сохраняет классические пропорции Genesis. 16:9 заполняет широкий экран и растягивает стандартный кадр 4:3.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_graphics_items[] = {
-    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Texture Smoothing",
-      "Off uses Point/Nearest for crisp pixels. On uses the Xbox 360 D3D Linear/Bilinear sampler to soften scaling.",
+    { GX_SETTINGS_ITEM_TOGGLE, "graphics.smoothing", "Сглаживание изображения",
+      "ВЫКЛ — максимальная пиксельная чёткость (Point/Nearest). ВКЛ — оригинальное мягкое сглаживание при масштабировании (Linear/Bilinear).",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Image Quality",
-      "The active filtering mode. The game image is filtered separately from menu text.",
+    { GX_SETTINGS_ITEM_LABEL, "graphics.quality", "Качество изображения",
+      "Текущий режим фильтрации игрового кадра. Текст меню обрабатывается отдельно.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_colour_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "colour.status", "Colour Controls",
-      "No independent colour-correction controls are exposed by the current Genesis Plus GX host yet.",
+    { GX_SETTINGS_ITEM_LABEL, "colour.status", "Настройки цвета",
+      "Отдельные регуляторы коррекции цвета пока не подключены к текущему host.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_audio_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "audio.info", "Core Audio Options",
-      "Options supplied by Genesis Plus GX appear below when the core exposes them.",
+    { GX_SETTINGS_ITEM_LABEL, "audio.info", "Параметры звука ядра",
+      "Здесь отображаются параметры, которые предоставляет ядро Genesis Plus GX.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_control_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "controls.p1", "Player 1",
-      "Xbox controller slot 0 is mapped to libretro player port 1.",
+    { GX_SETTINGS_ITEM_LABEL, "controls.p1", "Игрок 1",
+      "Геймпад Xbox, слот 0, назначен на порт игрока 1.",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "controls.p2", "Player 2",
-      "Xbox controller slot 1 is mapped to libretro player port 2.",
+    { GX_SETTINGS_ITEM_LABEL, "controls.p2", "Игрок 2",
+      "Геймпад Xbox, слот 1, назначен на порт игрока 2.",
+      GX_SETTINGS_PAGE_ROOT },
+    { GX_SETTINGS_ITEM_SLIDER, "controls.deadzone", "Мёртвая зона стиков",
+      "Игнорировать небольшие случайные отклонения стиков. Значение применяется отдельно к обоим геймпадам.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const gx_static_menu_item gx_game_items[] = {
-    { GX_SETTINGS_ITEM_LABEL, "game.core_options", "Core Options",
-      "Region, emulated console and compatibility options supplied by the core appear below.",
+    { GX_SETTINGS_ITEM_LABEL, "game.core_options", "Параметры ядра",
+      "Ниже отображаются регион, тип системы и параметры совместимости, доступные в ядре.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
+static const gx_static_menu_item gx_menu_style_items[] = {
+    { GX_SETTINGS_ITEM_CHOICE, "menu.theme", "Цветовая тема",
+      "Меняет палитру окон, кнопок, выделения и акцентов интерфейса. Изображение эмулируемой игры не затрагивается.", GX_SETTINGS_PAGE_ROOT },
+    { GX_SETTINGS_ITEM_CHOICE, "menu.scale", "Масштаб интерфейса",
+      "Меняет размер элементов и текста оболочки. Стандартный режим рассчитан на экран 720p.", GX_SETTINGS_PAGE_ROOT }
+};
+
 static const gx_static_menu_item gx_system_items[] = {
-    { GX_SETTINGS_ITEM_ACTION, "system.video_defaults", "Restore Video Defaults",
-      "Restore 4:3 output and disable texture smoothing (Point/Nearest).",
+    { GX_SETTINGS_ITEM_ACTION, "system.video_defaults", "Сбросить настройки изображения",
+      "Вернуть 4:3 и отключить сглаживание текстур (Point/Nearest).",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_ACTION, "system.core_defaults", "Reset Core Options",
-      "Restore every Genesis Plus GX core option to its documented default.",
+    { GX_SETTINGS_ITEM_ACTION, "system.core_defaults", "Сбросить параметры ядра",
+      "Вернуть все параметры Genesis Plus GX к значениям по умолчанию.",
       GX_SETTINGS_PAGE_ROOT },
-    { GX_SETTINGS_ITEM_LABEL, "system.apply", "Apply Behaviour",
-      "Supported changes are applied to the live host state; the application can persist them through its config store.",
+    { GX_SETTINGS_ITEM_LABEL, "system.apply", "Применение настроек",
+      "Поддерживаемые изменения применяются сразу; приложение сохраняет их через config store.",
       GX_SETTINGS_PAGE_ROOT }
 };
 
 static const char *gx_page_title(gx_settings_page_id page)
 {
     switch (page) {
-    case GX_SETTINGS_PAGE_ROOT: return "Settings";
-    case GX_SETTINGS_PAGE_DISPLAY: return "Display";
-    case GX_SETTINGS_PAGE_GRAPHICS: return "Graphics";
-    case GX_SETTINGS_PAGE_COLOUR: return "Colour";
-    case GX_SETTINGS_PAGE_AUDIO: return "Audio";
-    case GX_SETTINGS_PAGE_CONTROLS: return "Controls";
-    case GX_SETTINGS_PAGE_GAME_SAVES: return "Game & Saves";
-    case GX_SETTINGS_PAGE_SYSTEM: return "System";
-    default: return "Settings";
+    case GX_SETTINGS_PAGE_ROOT: return "Настройки";
+    case GX_SETTINGS_PAGE_DISPLAY: return "Экран";
+    case GX_SETTINGS_PAGE_GRAPHICS: return "Графика";
+    case GX_SETTINGS_PAGE_COLOUR: return "Цвет";
+    case GX_SETTINGS_PAGE_AUDIO: return "Звук";
+    case GX_SETTINGS_PAGE_CONTROLS: return "Управление";
+    case GX_SETTINGS_PAGE_GAME_SAVES: return "Игра и сохранения";
+    case GX_SETTINGS_PAGE_SYSTEM: return "Система";
+    case GX_SETTINGS_PAGE_MENU_STYLE: return "Стиль меню";
+    default: return "Настройки";
     }
 }
 
@@ -138,6 +159,9 @@ static const gx_static_menu_item *gx_static_items(
     case GX_SETTINGS_PAGE_SYSTEM:
         *count = sizeof(gx_system_items) / sizeof(gx_system_items[0]);
         return gx_system_items;
+    case GX_SETTINGS_PAGE_MENU_STYLE:
+        *count = sizeof(gx_menu_style_items) / sizeof(gx_menu_style_items[0]);
+        return gx_menu_style_items;
     default:
         *count = 0U;
         return NULL;
@@ -158,6 +182,8 @@ static bool gx_core_option_matches_page(
 
     switch (page) {
     case GX_SETTINGS_PAGE_DISPLAY:
+        return false;
+    case GX_SETTINGS_PAGE_GRAPHICS:
         return strcmp(category, "video") == 0;
     case GX_SETTINGS_PAGE_AUDIO:
         return strcmp(category, "audio") == 0 ||
@@ -214,6 +240,7 @@ bool gx_settings_menu_show(gx_settings_menu *menu)
     menu->depth = 1U;
     menu->pages[0] = GX_SETTINGS_PAGE_ROOT;
     menu->selections[0] = 0U;
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
     return true;
 }
 
@@ -254,6 +281,71 @@ size_t gx_settings_menu_item_count(const gx_settings_menu *menu)
     page = gx_settings_menu_current_page(menu);
     (void)gx_static_items(page, &static_count);
     return static_count + gx_core_option_count_for_page(menu, page);
+}
+
+static const char *gx_core_option_label_ru(const char *key,
+                                                 const char *fallback)
+{
+    if (key == NULL)
+        return fallback;
+
+    if (strcmp(key, "genesis_plus_gx_system_hw") == 0)
+        return "Эмулируемая система";
+    if (strcmp(key, "genesis_plus_gx_region_detect") == 0)
+        return "Регион системы";
+    if (strcmp(key, "genesis_plus_gx_vdp_mode") == 0)
+        return "Режим видеопроцессора (VDP)";
+    if (strcmp(key, "genesis_plus_gx_bios") == 0)
+        return "Загрузочный BIOS";
+    if (strcmp(key, "genesis_plus_gx_aspect_ratio") == 0)
+        return "Соотношение сторон ядра";
+    if (strcmp(key, "genesis_plus_gx_overscan") == 0)
+        return "Границы изображения (Overscan)";
+    if (strcmp(key, "genesis_plus_gx_left_border") == 0)
+        return "Скрыть боковые поля Master System";
+    if (strcmp(key, "genesis_plus_gx_blargg_ntsc_filter") == 0)
+        return "Фильтр NTSC (Blargg)";
+    return fallback;
+}
+
+static const char *gx_core_option_value_ru(const char *key,
+                                           const char *value,
+                                           const char *fallback)
+{
+    if (value == NULL)
+        return fallback;
+
+    if (strcmp(value, "auto") == 0)
+        return "Авто";
+    if (strcmp(value, "disabled") == 0)
+        return "Выкл.";
+    if (strcmp(value, "enabled") == 0)
+        return "Вкл.";
+
+    if (key != NULL &&
+        strcmp(key, "genesis_plus_gx_region_detect") == 0) {
+        if (strcmp(value, "ntsc-u") == 0) return "NTSC-U";
+        if (strcmp(value, "ntsc-j") == 0) return "NTSC-J";
+        if (strcmp(value, "pal") == 0) return "PAL";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_vdp_mode") == 0) {
+        if (strcmp(value, "60hz") == 0) return "NTSC — 60 Гц";
+        if (strcmp(value, "50hz") == 0) return "PAL — 50 Гц";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_aspect_ratio") == 0) {
+        if (strcmp(value, "NTSC PAR") == 0) return "NTSC PAR";
+        if (strcmp(value, "PAL PAR") == 0) return "PAL PAR";
+    }
+
+    if (key != NULL && strcmp(key, "genesis_plus_gx_overscan") == 0) {
+        if (strcmp(value, "top/bottom") == 0) return "Сверху / снизу";
+        if (strcmp(value, "left/right") == 0) return "Слева / справа";
+        if (strcmp(value, "full") == 0) return "Полный";
+    }
+
+    return fallback != NULL ? fallback : value;
 }
 
 static bool gx_host_ready(const gx_settings_menu *menu)
@@ -313,8 +405,8 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
                     : NULL;
             item->value = video != NULL && video->smoothing_enabled ? 1 : 0;
             item->value_text = item->value
-                ? "ON — Linear / Original Smooth"
-                : "OFF — Point / Pixel Sharp";
+                ? "ВКЛ — Оригинальное сглаживание (Linear)"
+                : "ВЫКЛ — Чёткие пиксели (Point)";
             item->enabled = video != NULL;
             return true;
         }
@@ -325,20 +417,57 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
                     ? gx_libretro_host_get_video_settings(menu->host)
                     : NULL;
             item->value_text = video != NULL && video->smoothing_enabled
-                ? "Original Smooth (Linear/Bilinear)"
-                : "Maximum Sharpness (Point/Nearest)";
-            item->enabled = false;
+                ? "Оригинальное сглаживание (Linear/Bilinear)"
+                : "Максимальная чёткость (Point/Nearest)";
+            item->enabled = video != NULL;
             return true;
         }
 
-        if (strcmp(source->id, "system.video_defaults") == 0 ||
-            strcmp(source->id, "system.core_defaults") == 0) {
+        if (strcmp(source->id, "menu.theme") == 0) {
+            item->choice_values = gx_theme_values;
+            item->choice_labels = gx_theme_labels;
+            item->choice_count = 3U;
+            item->value = gx_host_ready(menu) && menu->host->ui_theme <= 2U
+                ? (int)menu->host->ui_theme : 0;
+            item->value_text = gx_theme_labels[item->value];
             item->enabled = gx_host_ready(menu);
             return true;
         }
 
-        if (source->kind == GX_SETTINGS_ITEM_LABEL)
-            item->enabled = false;
+        if (strcmp(source->id, "menu.scale") == 0) {
+            item->choice_values = gx_scale_values;
+            item->choice_labels = gx_scale_labels;
+            item->choice_count = 3U;
+            item->value = gx_host_ready(menu) && menu->host->ui_scale <= 2U
+                ? (int)menu->host->ui_scale : 0;
+            item->value_text = gx_scale_labels[item->value];
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
+        if (strcmp(source->id, "controls.deadzone") == 0) {
+            item->minimum = 0;
+            item->maximum = 50;
+            item->step = 5;
+            item->suffix = "%";
+            item->value = gx_host_ready(menu)
+                ? (int)gx_libretro_host_get_stick_deadzone(menu->host)
+                : 0;
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
+        if (strcmp(source->id, "system.video_defaults") == 0) {
+            item->enabled = gx_host_ready(menu);
+            return true;
+        }
+
+        if (strcmp(source->id, "system.core_defaults") == 0) {
+            item->enabled = gx_has_core_options(menu);
+            return true;
+        }
+
+        /* Labels remain fully visible; they are non-selectable by item kind. */
         return true;
     }
 
@@ -361,15 +490,18 @@ bool gx_settings_menu_get_item(const gx_settings_menu *menu,
 
             item->kind = GX_SETTINGS_ITEM_CHOICE;
             item->id = core_source->key;
-            item->label = gx_libretro_core_options_get_label(adapter,
-                                                              option_index);
+            item->label = gx_core_option_label_ru(
+                core_source->key,
+                gx_libretro_core_options_get_label(adapter, option_index));
             item->help = core_source->description;
             item->choice_values = core_source->values;
             item->choice_labels = core_source->value_labels;
             item->choice_count = core_source->value_count;
             item->value = (int)adapter->model.states[option_index].selected_value;
-            item->value_text = gx_libretro_core_options_get_value_label(
-                adapter, option_index);
+            item->value_text = gx_core_option_value_ru(
+                core_source->key,
+                gx_core_settings_get_value(&adapter->model, core_source->key),
+                gx_libretro_core_options_get_value_label(adapter, option_index));
             item->enabled = gx_host_ready(menu) && core_source->value_count > 0U;
             item->from_core = true;
             item->core_option_index = option_index;
@@ -387,10 +519,31 @@ static bool gx_item_selectable(const gx_settings_menu_item_view *item)
            item->kind != GX_SETTINGS_ITEM_SEPARATOR;
 }
 
+static void gx_select_first(gx_settings_menu *menu)
+{
+    size_t index;
+    const size_t count = gx_settings_menu_item_count(menu);
+
+    if (menu == NULL || menu->depth == 0U)
+        return;
+
+    for (index = 0U; index < count; ++index) {
+        gx_settings_menu_item_view item;
+        if (gx_settings_menu_get_item(menu, index, &item) &&
+            gx_item_selectable(&item)) {
+            menu->selections[menu->depth - 1U] = index;
+            return;
+        }
+    }
+
+    menu->selections[menu->depth - 1U] = 0U;
+}
+
 static bool gx_move_selection(gx_settings_menu *menu, int direction)
 {
     size_t count;
     size_t selected;
+    size_t original;
     size_t attempt;
 
     if (menu == NULL || menu->depth == 0U)
@@ -401,12 +554,16 @@ static bool gx_move_selection(gx_settings_menu *menu, int direction)
         return false;
 
     selected = menu->selections[menu->depth - 1U];
+    original = selected;
     for (attempt = 0U; attempt < count; ++attempt) {
         gx_settings_menu_item_view item;
         if (direction > 0)
             selected = (selected + 1U) % count;
         else
             selected = selected == 0U ? count - 1U : selected - 1U;
+
+        if (selected == original)
+            return false;
 
         if (gx_settings_menu_get_item(menu, selected, &item) &&
             gx_item_selectable(&item)) {
@@ -446,7 +603,8 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
     }
 
     if (strcmp(item.id, "display.aspect") == 0) {
-        const int next = (item.value + (direction >= 0 ? 1 : 1)) % 2;
+        const int delta = direction < 0 ? -1 : 1;
+        const int next = (item.value + delta + 2) % 2;
         if (gx_libretro_host_set_video_aspect(
                 menu->host, next == 0 ? GX_VIDEO_ASPECT_4_3
                                       : GX_VIDEO_ASPECT_16_9)) {
@@ -464,13 +622,28 @@ static gx_settings_menu_result gx_adjust_item(gx_settings_menu *menu,
         }
     }
 
-    if (item.kind == GX_SETTINGS_ITEM_SLIDER) {
+    if (strcmp(item.id, "menu.theme") == 0) {
+        menu->host->ui_theme = (unsigned)((item.value + (direction < 0 ? 2 : 1)) % 3);
+        gx_mark_changed(menu);
+        return GX_SETTINGS_MENU_VALUE_CHANGED;
+    }
+
+    if (strcmp(item.id, "menu.scale") == 0) {
+        menu->host->ui_scale = (unsigned)((item.value + (direction < 0 ? 2 : 1)) % 3);
+        gx_mark_changed(menu);
+        return GX_SETTINGS_MENU_VALUE_CHANGED;
+    }
+
+    if (item.kind == GX_SETTINGS_ITEM_SLIDER &&
+        strcmp(item.id, "controls.deadzone") == 0) {
         int value = item.value + direction * item.step;
         if (value < item.minimum) value = item.minimum;
         if (value > item.maximum) value = item.maximum;
-        if (value != item.value) {
-            /* Sliders are descriptor-driven and can be bound by future backends. */
-            return GX_SETTINGS_MENU_NO_CHANGE;
+        if (value != item.value &&
+            gx_libretro_host_set_stick_deadzone(menu->host,
+                                                 (unsigned)value)) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_VALUE_CHANGED;
         }
     }
 
@@ -492,7 +665,7 @@ static gx_settings_menu_result gx_activate_item(gx_settings_menu *menu,
         menu->pages[menu->depth] = item.submenu_page;
         menu->selections[menu->depth] = 0U;
         ++menu->depth;
-        (void)gx_move_selection(menu, 1);
+        gx_select_first(menu);
         return GX_SETTINGS_MENU_PAGE_CHANGED;
     }
 
@@ -502,22 +675,52 @@ static gx_settings_menu_result gx_activate_item(gx_settings_menu *menu,
 
     if (item.kind == GX_SETTINGS_ITEM_ACTION) {
         if (strcmp(item.id, "system.video_defaults") == 0) {
-            if (gx_libretro_host_set_video_aspect(
-                    menu->host, GX_VIDEO_ASPECT_4_3) &&
-                gx_libretro_host_set_video_smoothing(menu->host, false)) {
-                gx_mark_changed(menu);
-                return GX_SETTINGS_MENU_ACTION_COMPLETED;
-            }
-        } else if (strcmp(item.id, "system.core_defaults") == 0) {
-            if (gx_libretro_host_reset_all_options(menu->host) ==
-                GX_CORE_SETTINGS_OK) {
-                gx_mark_changed(menu);
-                return GX_SETTINGS_MENU_ACTION_COMPLETED;
-            }
+            menu->pending_confirmation = GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS;
+            return GX_SETTINGS_MENU_CONFIRMATION_REQUIRED;
+        }
+        if (strcmp(item.id, "system.core_defaults") == 0) {
+            menu->pending_confirmation = GX_SETTINGS_CONFIRM_CORE_DEFAULTS;
+            return GX_SETTINGS_MENU_CONFIRMATION_REQUIRED;
         }
     }
 
     return GX_SETTINGS_MENU_NO_CHANGE;
+}
+
+static gx_settings_menu_result gx_confirm_pending_action(gx_settings_menu *menu)
+{
+    const gx_settings_confirmation_action action = menu->pending_confirmation;
+
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
+    if (action == GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS) {
+        if (gx_libretro_host_set_video_aspect(
+                menu->host, GX_VIDEO_ASPECT_4_3) &&
+            gx_libretro_host_set_video_smoothing(menu->host, false)) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_ACTION_COMPLETED;
+        }
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
+
+    if (action == GX_SETTINGS_CONFIRM_CORE_DEFAULTS) {
+        if (gx_libretro_host_reset_all_options(menu->host) ==
+            GX_CORE_SETTINGS_OK) {
+            gx_mark_changed(menu);
+            return GX_SETTINGS_MENU_ACTION_COMPLETED;
+        }
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
+
+    return GX_SETTINGS_MENU_NO_CHANGE;
+}
+
+static gx_settings_menu_result gx_cancel_pending_action(gx_settings_menu *menu)
+{
+    if (menu->pending_confirmation == GX_SETTINGS_CONFIRM_NONE)
+        return GX_SETTINGS_MENU_NO_CHANGE;
+
+    menu->pending_confirmation = GX_SETTINGS_CONFIRM_NONE;
+    return GX_SETTINGS_MENU_ACTION_CANCELLED;
 }
 
 static gx_settings_menu_result gx_back(gx_settings_menu *menu)
@@ -542,6 +745,14 @@ gx_settings_menu_result gx_settings_menu_handle_input(
         return GX_SETTINGS_MENU_INVALID_ARGUMENT;
     if (menu->depth == 0U)
         return GX_SETTINGS_MENU_NO_CHANGE;
+
+    if (menu->pending_confirmation != GX_SETTINGS_CONFIRM_NONE) {
+        if (input == GX_SETTINGS_INPUT_CONFIRM)
+            return gx_confirm_pending_action(menu);
+        if (input == GX_SETTINGS_INPUT_BACK)
+            return gx_cancel_pending_action(menu);
+        return GX_SETTINGS_MENU_NO_CHANGE;
+    }
 
     switch (input) {
     case GX_SETTINGS_INPUT_UP:
@@ -578,4 +789,42 @@ bool gx_settings_menu_take_values_changed(gx_settings_menu *menu)
     changed = menu->values_changed;
     menu->values_changed = false;
     return changed;
+}
+
+bool gx_settings_menu_confirmation_pending(const gx_settings_menu *menu)
+{
+    return menu != NULL &&
+           menu->pending_confirmation != GX_SETTINGS_CONFIRM_NONE;
+}
+
+const char *gx_settings_menu_confirmation_title(const gx_settings_menu *menu)
+{
+    if (menu == NULL)
+        return NULL;
+
+    switch (menu->pending_confirmation) {
+    case GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS:
+        return "Сбросить настройки изображения?";
+    case GX_SETTINGS_CONFIRM_CORE_DEFAULTS:
+        return "Сбросить параметры ядра?";
+    case GX_SETTINGS_CONFIRM_NONE:
+    default:
+        return NULL;
+    }
+}
+
+const char *gx_settings_menu_confirmation_message(const gx_settings_menu *menu)
+{
+    if (menu == NULL)
+        return NULL;
+
+    switch (menu->pending_confirmation) {
+    case GX_SETTINGS_CONFIRM_VIDEO_DEFAULTS:
+        return "Соотношение сторон вернётся к 4:3, сглаживание будет выключено.";
+    case GX_SETTINGS_CONFIRM_CORE_DEFAULTS:
+        return "Все изменённые параметры Genesis Plus GX вернутся к значениям ядра по умолчанию.";
+    case GX_SETTINGS_CONFIRM_NONE:
+    default:
+        return NULL;
+    }
 }
