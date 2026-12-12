@@ -395,6 +395,33 @@ static void mark_settings_dirty()
     }
 }
 
+static_assert(static_cast<unsigned>(GX_VIDEO_SHADER_PROFILE_COUNT) ==
+              static_cast<unsigned>(GX_SHADER_PROFILE_COUNT),
+              "Persisted video shader IDs must match the Xenos renderer");
+
+static void apply_video_shader_profile()
+{
+    const gx_video_settings *video =
+        gx_libretro_host_get_video_settings(&g_host);
+    if (video == nullptr)
+        return;
+
+    if (!g_video.set_shader_profile(
+            static_cast<GxShaderProfile>(video->shader_profile))) {
+        /* Never display a selected effect which the XEX failed to load. */
+        (void)gx_libretro_host_set_video_shader_profile(
+            &g_host, GX_VIDEO_SHADER_PIXEL_PERFECT);
+        (void)g_video.set_shader_profile(GX_SHADER_PROFILE_PIXEL_PERFECT);
+        mark_settings_dirty();
+    }
+}
+
+static void settings_changed(void *)
+{
+    mark_settings_dirty();
+    apply_video_shader_profile();
+}
+
 static void load_settings()
 {
     gx_config_status status;
@@ -1184,22 +1211,8 @@ int main()
 
     load_settings();
     gx_settings_menu_init(&g_settings_menu, &g_host,
-                          [](void *) {
-                              mark_settings_dirty();
-                              const gx_video_settings *video =
-                                  gx_libretro_host_get_video_settings(&g_host);
-                              if (video != nullptr)
-                                  (void)g_video.set_shader_profile(
-                                      static_cast<GxShaderProfile>(
-                                          video->shader_profile));
-                          }, nullptr);
-    {
-        const gx_video_settings *video =
-            gx_libretro_host_get_video_settings(&g_host);
-        if (video != nullptr)
-            (void)g_video.set_shader_profile(
-                static_cast<GxShaderProfile>(video->shader_profile));
-    }
+                          settings_changed, nullptr);
+    apply_video_shader_profile();
     (void)gx_settings_menu_show(&g_settings_menu);
     scan_rom_library();
 
