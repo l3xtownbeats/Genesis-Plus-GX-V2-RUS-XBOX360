@@ -30,9 +30,11 @@
 
 ## Статус
 
-**Shader assets и Xenos build integration:** добавлены в ветку `integration/full-xbox360-runtime`.
+**Shader assets и Xenos build integration:** добавлены в активный `xsdk_add_shaders()` list.
 
-**Runtime activation:** пока не выполнена. Текущий `GxVideoOutput` выводит текстуру через ImGui Image; shader containers ещё не загружаются в игровой кадр. До интеграции GPU pass, проверки констант/sampler и реальной Xbox 360 проверки профили не должны отображаться как работающие. По умолчанию остаётся Pixel Perfect / Point.
+**Runtime integration:** реализована в `GxVideoOutput`: при инициализации загружаются общий vertex shader и пять отдельных Xenos pixel-shader containers; профиль выбирается в разделе настроек; fullscreen quad рисуется в текущий eDRAM target до ImGui overlays. Pixel Perfect оставляет исходный путь Point/Nearest без shader pass.
+
+**Проверка:** компиляция нативного XEX и всех shader containers для текущего изменения выполняется через GitHub Actions. До успешного завершения сборки и аппаратной проверки на Xbox 360 эти эффекты считаются интегрированными в исходники, но ещё не подтверждёнными на консоли. По умолчанию остаётся Pixel Perfect / Point.
 
 ## Ссылки
 
