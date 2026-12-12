@@ -369,6 +369,40 @@ static void test_system_actions_restore_defaults(void)
     assert(gx_settings_menu_take_values_changed(&menu));
 }
 
+static void test_reopening_settings_cancels_stale_confirmation(void)
+{
+    gx_libretro_host host;
+    gx_settings_menu menu;
+    int i;
+
+    memset(&host, 0, sizeof(host));
+    host.initialized = true;
+    gx_video_settings_init(&host.video_settings);
+    assert(gx_video_settings_set_aspect(&host.video_settings,
+                                        GX_VIDEO_ASPECT_16_9));
+    assert(gx_video_settings_set_smoothing(&host.video_settings, true));
+    init_menu(&menu, &host);
+
+    for (i = 0; i < 6; ++i)
+        assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_DOWN) ==
+               GX_SETTINGS_MENU_SELECTION_CHANGED);
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_PAGE_CHANGED);
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_SYSTEM);
+
+    assert(gx_settings_menu_handle_input(&menu, GX_SETTINGS_INPUT_CONFIRM) ==
+           GX_SETTINGS_MENU_CONFIRMATION_REQUIRED);
+    assert(gx_settings_menu_confirmation_pending(&menu));
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
+    assert(host.video_settings.smoothing_enabled);
+
+    assert(gx_settings_menu_show(&menu));
+    assert(gx_settings_menu_current_page(&menu) == GX_SETTINGS_PAGE_ROOT);
+    assert(!gx_settings_menu_confirmation_pending(&menu));
+    assert(host.video_settings.aspect == GX_VIDEO_ASPECT_16_9);
+    assert(host.video_settings.smoothing_enabled);
+}
+
 static void test_back_at_root_closes_menu_and_unavailable_host_disables_values(void)
 {
     gx_settings_menu menu;
@@ -431,6 +465,7 @@ int main(void)
     test_core_options_are_inserted_into_matching_categories();
     test_controls_deadzone_slider_updates_live_input();
     test_system_actions_restore_defaults();
+    test_reopening_settings_cancels_stale_confirmation();
     test_back_at_root_closes_menu_and_unavailable_host_disables_values();
     puts("PASS: SMAS-style settings menu model tests");
     return 0;
